@@ -7,6 +7,7 @@ from ..db import get_db
 from ..ml import cost_model
 from ..ml.cost_model import _room_effect
 from ..models import City, Hospital, HospitalPrice, Procedure
+from ..services import insights, schemes
 from ..services.geo import haversine_km
 from ..services.ranking import rank
 from .facilities import hospital_dict
@@ -28,9 +29,37 @@ class EstimateIn(BaseModel):
 @router.post("/estimate")
 def estimate(body: EstimateIn, db: Session = Depends(get_db)):
     try:
-        return cost_model.estimate(db, **body.model_dump())
+        res = cost_model.estimate(db, **body.model_dump())
     except ValueError as e:
         raise HTTPException(404, str(e))
+    res["cost_drivers"] = insights.cost_drivers(db, res)
+    res["buffer"] = insights.buffer(res)
+    return res
+
+
+@router.get("/model-card")
+def model_card(db: Session = Depends(get_db)):
+    """Public facts about the cost model: data sources, test results, limits and intended use."""
+    return insights.model_card(db)
+
+
+class SchemeIn(BaseModel):
+    age: int | None = Field(None, ge=0, le=120)
+    ayushman_card: str = Field("not_sure", pattern="^(yes|no|not_sure)$")
+    esic: bool = False
+    cghs: bool = False
+    state: str | None = None
+    city: str | None = None
+    procedure_code: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+    hospital_category: str = Field("private", pattern="^(government|trust|private|corporate)$")
+
+
+@router.post("/schemes/check")
+def scheme_check(body: SchemeIn, db: Session = Depends(get_db)):
+    """Which government schemes may apply, what to bring, and the PM-JAY cost if covered. Guidance only."""
+    return schemes.check(db, **body.model_dump())
 
 
 @router.post("/estimate/compare-categories")

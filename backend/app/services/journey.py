@@ -19,6 +19,7 @@ from ..ml import cost_model
 from ..ml.cost_model import _room_effect
 from ..models import City, Doctor, Hospital, HospitalPrice, Procedure
 from .geo import haversine_km
+from .insights import journey_savings
 from .ranking import quality_signal
 
 # ₹ per km. Bus is per person, car/taxi per vehicle (fuel + driver/fare), synthetic but typical for 2026 UP/MP.
@@ -98,6 +99,7 @@ def optimize(db: Session, procedure_code: str, lat: float | None = None, lng: fl
     within = [c for c in candidates if c["budget_status"]["status"] != "over"]
     rec = (within or candidates)[0]
     rec["reasons"] = _reasons(rec, candidates, budget)
+    rec["savings"] = journey_savings(candidates, rec)
     return {
         "procedure": _proc(proc),
         "room": room,
@@ -105,6 +107,7 @@ def optimize(db: Session, procedure_code: str, lat: float | None = None, lng: fl
         "recommended": rec["id"],
         "recommended_within_budget": bool(within),
         "insight": _insight(candidates),
+        "savings": rec["savings"],
         "pmjay": cost_model.pmjay_package(proc, rec["city_tier"]),
         "assumptions": _assumptions(transport, attendants, proc),
         "weights": {**DEFAULT_WEIGHTS, **(weights or {})},
