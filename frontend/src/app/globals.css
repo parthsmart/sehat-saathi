@@ -1,28 +1,193 @@
 @import "tailwindcss";
 
+/* Sehat Saathi design tokens. Teal is the brand; blue only for secondary information;
+   red only for emergencies, errors and over-budget. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --color-brand-50: #effaf7;
-  --color-brand-100: #d7f2ea;
-  --color-brand-500: #14a383;
-  --color-brand-600: #0f8a6f;
-  --color-brand-700: #0c6e59;
-  --color-ink: #13231f;
+  --font-sans: var(--font-inter), var(--font-deva), ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-200: #99f6e4;
+  --color-brand-300: #5eead4;
+  --color-brand-400: #2dd4bf;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+  --color-brand-950: #042f2e;
+
+  --color-accent: #2563eb;
+  --color-ink: #102a32;
+  --color-body: #334155;
+  --color-sub: #526579;
+  --color-muted: #64748b;
+  --color-canvas: #f6f9fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f7f6;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+
+  --color-ok: #15803d;
+  --color-ok-bg: #f0fdf4;
+  --color-warn: #b45309;
+  --color-warn-bg: #fffbeb;
+  --color-bad: #b91c1c;
+  --color-bad-bg: #fef2f2;
+  --color-info: #1d4ed8;
+  --color-info-bg: #eff6ff;
+
+  --shadow-card: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-raised: 0 8px 28px rgba(15, 23, 42, 0.08);
+  --shadow-sheet: 0 -8px 32px rgba(15, 23, 42, 0.12);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --sidebar-w: 248px;
+  --bottom-nav-h: 64px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 body {
-  background: #f6f8f7;
-  color: var(--color-ink);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-@layer components {
-  .card { @apply rounded-2xl border border-black/5 bg-white p-5 shadow-sm; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50; }
-  .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2 text-sm font-medium hover:bg-black/5; }
-  .input { @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100; }
-  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-black/50; }
-  .chip { @apply inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700; }
-  .chip-gray { @apply inline-flex items-center rounded-full bg-black/5 px-2.5 py-0.5 text-xs font-medium text-black/60; }
-  .notice { @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900; }
+@media (max-width: 1023px) {
+  body { font-size: 16px; }
 }
+
+/* Devanagari needs room for vowel marks above and below the line. */
+:lang(hi) { line-height: 1.75; }
+:lang(hi) h1, :lang(hi) h2, :lang(hi) h3 { line-height: 1.45; }
+
+h1, h2, h3 { color: var(--color-ink); text-wrap: balance; letter-spacing: -0.01em; }
+
+::selection { background: var(--color-brand-100); color: var(--color-brand-950); }
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--color-brand-700);
+  width: 18px;
+  height: 18px;
+}
+
+/* Range: larger thumb and track for thumbs and older users. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+  --fill: 50%;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-brand-700) var(--fill), var(--color-line) var(--fill));
+}
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--color-line); }
+input[type="range"]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--color-brand-700); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-700);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  transition: transform 120ms var(--ease-out);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 999px; background: #fff;
+  border: 2px solid var(--color-brand-700); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+input[type="range"]:focus-visible { outline-offset: 4px; }
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6; }
+  .panel { @apply rounded-2xl border border-line bg-surface; }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[15px] font-semibold text-white
+      transition-[background-color,transform] duration-150 ease-out hover:bg-brand-800 active:scale-[0.98] active:bg-brand-900
+      disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 text-[15px] font-semibold text-ink
+      transition-[background-color,transform] duration-150 ease-out hover:bg-surface-2 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[15px] font-semibold text-brand-700
+      transition-colors duration-150 hover:bg-brand-50;
+  }
+  .icon-btn {
+    @apply inline-grid h-11 w-11 shrink-0 place-items-center rounded-xl text-sub transition-colors duration-150 hover:bg-surface-2 hover:text-ink;
+  }
+
+  .input {
+    @apply min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-[15px] text-ink outline-none
+      transition-[border-color,box-shadow] duration-150 placeholder:text-muted
+      focus:border-brand-600 focus:ring-4 focus:ring-brand-100;
+  }
+  textarea.input { @apply py-3 leading-relaxed; }
+  select.input {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23526579' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+  }
+  .label { @apply mb-1.5 block text-[13px] font-semibold text-ink; }
+  .hint { @apply text-[13px] text-sub; }
+
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-[13px] font-medium text-brand-800; }
+  .chip-gray { @apply inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-[13px] font-medium text-sub; }
+
+  .notice { @apply rounded-xl border border-line bg-surface-2 px-4 py-3 text-[13px] leading-relaxed text-sub; }
+
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+  .money-xl { @apply text-[32px] font-bold leading-none tracking-tight text-ink sm:text-[36px]; font-variant-numeric: tabular-nums; }
+
+  .page-title { @apply text-[26px] font-bold leading-tight text-ink sm:text-[32px]; }
+  .page-sub { @apply mt-1.5 max-w-[68ch] text-[15px] text-sub; }
+  .section-title { @apply text-[19px] font-semibold text-ink sm:text-[22px]; }
+
+  .seg { @apply grid gap-1 rounded-xl bg-surface-2 p-1; }
+  .seg-btn { @apply min-h-10 rounded-lg px-2 text-[14px] font-medium text-sub transition-colors duration-150 hover:text-ink; }
+  .seg-btn[aria-pressed="true"] { @apply bg-surface font-semibold text-ink shadow-card; }
+
+  .bar-fill { transition: width 360ms var(--ease-out), background-color 200ms; }
+  .skeleton { @apply animate-pulse rounded-lg bg-line/70; }
+}
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.anim-sheet { animation: sheet-up 260ms var(--ease-out); }
+.anim-fade { animation: fade-in 180ms var(--ease-out); }
+.anim-rise { animation: rise-in 220ms var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Leaflet sits at z-index 400-1000; the app chrome must stay above it. */
+.leaflet-container { font-family: var(--font-sans); border-radius: 16px; }

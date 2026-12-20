@@ -1,25 +1,33 @@
-import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import "leaflet/dist/leaflet.css";
-import Nav from "@/components/Nav";
+import { LangProvider } from "@/lib/i18n";
+import AppShell from "@/components/AppShell";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
+const deva = Noto_Sans_Devanagari({ variable: "--font-deva", subsets: ["devanagari"], weight: ["400", "500", "600", "700"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Sehat Saathi",
-  description: "AI healthcare navigator and medical cost estimator for Tier 2 and Tier 3 India",
+  title: { default: "Sehat Saathi: Clarity for every healthcare decision", template: "%s · Sehat Saathi" },
+  description: "Find care, understand treatment costs and plan your healthcare journey with confidence. Built for Tier 2 and Tier 3 India.",
+  applicationName: "Sehat Saathi",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0F766E",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} antialiased`}>
-        <Nav />
-        <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
-        <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-black/40">
-          Guidance only, not a diagnosis. Costs are indicative and based on synthetic data. Emergency: 108 / 112.
-        </footer>
+      <body className={`${inter.variable} ${deva.variable} antialiased`}>
+        <LangProvider>
+          <AppShell>{children}</AppShell>
+        </LangProvider>
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers may opt out of typing
 export async function api<T = any>(
   path: string,
   opts: { method?: string; body?: unknown; admin?: boolean } = {},
@@ -18,8 +19,9 @@ export async function api<T = any>(
   return res.json();
 }
 
-export const inr = (n: number | null | undefined) =>
-  n == null ? "—" : "₹" + Math.round(n).toLocaleString("en-IN");
+const INR = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+/** Indian grouping: ₹1,25,000. */
+export const inr = (n: number | null | undefined) => (n == null ? "—" : "₹" + INR.format(Math.round(n)));
 
 export const ROOMS = [
   { value: "general", label: "General ward" },

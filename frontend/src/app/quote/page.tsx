@@ -1,22 +1,28 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { ArrowRight, CheckCircle2, CircleHelp, FileSearch, FileUp, PlusCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { api, CATEGORIES, inr } from "@/lib/api";
 import { useProcedures } from "@/lib/hooks";
+import { pick, useT, type TKey } from "@/lib/i18n";
+import { CopyButton, EmptyState, ErrorState, Skeleton, useCopy } from "@/components/ui";
 
-type Head = { key: string; label: string; label_hi: string; status: "included" | "unclear" | "excluded"; evidence: string; estimated_amount: number | null };
+type Status = "included" | "unclear" | "excluded";
+type Head = { key: string; label: string; label_hi: string; status: Status; evidence: string; estimated_amount: number | null };
 type Analysis = {
-  engine: string; procedure: { code: string; name: string } | null; quoted_total: number | null; heads: Head[];
+  engine: string; procedure: { code: string; name: string; name_hi?: string } | null; quoted_total: number | null; heads: Head[];
   adjusted_total: null | { quoted: number; likely: number; possible_max: number; hidden_likely: number; hidden_possible: number };
   market_estimate: number | null; questions: { head: string; status: string; en: string; hi: string }[]; note: string;
 };
 
-const STATUS = {
-  included: { label: "Included", cls: "bg-emerald-50 text-emerald-800", mark: "✓" },
-  unclear: { label: "Not mentioned", cls: "bg-amber-50 text-amber-800", mark: "?" },
-  excluded: { label: "Extra / at actuals", cls: "bg-red-50 text-red-800", mark: "!" },
-};
+const GROUPS: { status: Status; title: TKey; help: TKey; icon: typeof CheckCircle2; tone: string; chip: string }[] = [
+  { status: "excluded", title: "q.excluded", help: "q.excludedHelp", icon: PlusCircle, tone: "text-bad", chip: "bg-bad-bg text-bad" },
+  { status: "unclear", title: "q.unclear", help: "q.unclearHelp", icon: CircleHelp, tone: "text-warn", chip: "bg-warn-bg text-warn" },
+  { status: "included", title: "q.included", help: "q.includedHelp", icon: CheckCircle2, tone: "text-ok", chip: "bg-ok-bg text-ok" },
+];
 
 export default function Quote() {
+  const { t, lang } = useT();
   const procs = useProcedures();
   const [text, setText] = useState("");
   const [code, setCode] = useState("");
@@ -24,126 +30,194 @@ export default function Quote() {
   const [cat, setCat] = useState("private");
   const [res, setRes] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const [hindi, setHindi] = useState(false);
+  const [err, setErr] = useState(false);
+  const [isSample, setIsSample] = useState(false);
+  const [qLang, setQLang] = useState<"en" | "hi" | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const { copied, copy } = useCopy();
+  const ql = qLang ?? lang;
 
   async function loadSample() {
-    const s = await api<{ text: string }>("/api/quote/sample");
-    setText(s.text); setRes(null);
+    try {
+      const s = await api<{ text: string }>("/api/quote/sample");
+      setText(s.text); setRes(null); setIsSample(true);
+    } catch { setErr(true); }
   }
   async function analyze() {
-    setBusy(true); setErr("");
+    setBusy(true); setErr(false);
     try {
       setRes(await api<Analysis>("/api/quote/analyze", {
         body: { text, procedure_code: code || undefined, city_tier: tier, hospital_category: cat },
       }));
-    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    } catch { setErr(true); } finally { setBusy(false); }
+  }
+  function onFile(f: File | undefined) {
+    if (!f) return;
+    f.text().then((s) => { setText(s.slice(0, 20000)); setRes(null); setIsSample(false); });
   }
 
-  return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Check a hospital quotation for hidden costs</h1>
-        <p className="text-sm text-black/60">
-          Paste the estimate the hospital gave you. We mark what it covers, what it leaves out, and what it does not
-          mention, then show a more realistic total and the questions to ask before you pay an advance.
-        </p>
-      </div>
+  const a = res?.adjusted_total;
+  const pct = a && a.quoted ? Math.round((a.likely / a.quoted - 1) * 100) : 0;
+  const questionsText = res?.questions.map((q, i) => `${i + 1}. ${ql === "hi" ? q.hi : q.en}`).join("\n") ?? "";
 
-      <div className="card space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="label mb-0" htmlFor="q">Quotation text</label>
-          <button className="btn-ghost" onClick={loadSample}>Use a sample quotation</button>
-        </div>
-        <textarea id="q" className="input min-h-48 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)}
-          placeholder="Paste the quotation here. Do not include the patient's name or phone number." />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label className="label" htmlFor="proc">Treatment (optional)</label>
-            <select id="proc" className="input" value={code} onChange={(e) => setCode(e.target.value)}>
-              <option value="">Detect from text</option>
-              {procs.filter((p) => p.category !== "consultation" && p.category !== "diagnostic")
-                .map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
-            </select>
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="page-title">{t("q.title")}</h1>
+        <p className="page-sub mt-1.5">{t("q.sub")}</p>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="card" aria-labelledby="q-l">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label id="q-l" className="label" htmlFor="q">{t("q.paste")}</label>
+            <div className="flex flex-wrap gap-1">
+              <button type="button" className="btn-quiet" onClick={loadSample}><Sparkles size={16} aria-hidden />{t("q.sample")}</button>
+              <button type="button" className="btn-quiet" onClick={() => file.current?.click()}><FileUp size={16} aria-hidden />{t("q.file")}</button>
+              <input ref={file} type="file" accept=".txt,text/plain" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
+            </div>
           </div>
-          <div>
-            <label className="label" htmlFor="tier">City size</label>
-            <select id="tier" className="input" value={tier} onChange={(e) => setTier(Number(e.target.value))}>
-              <option value={1}>Metro (Tier 1)</option>
-              <option value={2}>Tier 2 city</option>
-              <option value={3}>Tier 3 town</option>
-            </select>
+          <textarea id="q" className="input mt-1.5 min-h-56 text-[14px] leading-relaxed" value={text}
+            onChange={(e) => { setText(e.target.value); setIsSample(false); }} placeholder={t("q.placeholder")} aria-describedby="q-privacy" />
+          <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-[12.5px] text-muted">
+            <span id="q-privacy" className="flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden className="text-ok" />{t("q.privacy")}</span>
+            {isSample && <span className="font-medium text-warn">{t("q.sampleNote")}</span>}
           </div>
-          <div>
-            <label className="label" htmlFor="cat">Hospital type</label>
-            <select id="cat" className="input" value={cat} onChange={(e) => setCat(e.target.value)}>
-              {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
+          <p className="hint mt-1">{t("q.fileHint")}</p>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="proc">{t("q.treatment")} <span className="font-normal text-muted">({t("c.optional")})</span></label>
+              <select id="proc" className="input mt-1.5" value={code} onChange={(e) => setCode(e.target.value)}>
+                <option value="">{t("q.detect")}</option>
+                {procs.filter((p) => p.category !== "consultation" && p.category !== "diagnostic")
+                  .map((p) => <option key={p.code} value={p.code}>{pick(lang, p.name, p.name_hi)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="tier">{t("q.citySize")}</label>
+              <select id="tier" className="input mt-1.5" value={tier} onChange={(e) => setTier(Number(e.target.value))}>
+                <option value={1}>{t("q.tier1")}</option><option value={2}>{t("q.tier2")}</option><option value={3}>{t("q.tier3")}</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="cat">{t("q.hospitalType")}</label>
+              <select id="cat" className="input mt-1.5" value={cat} onChange={(e) => setCat(e.target.value)}>
+                {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{t(`c.cat.${c.value}` as TKey)}</option>)}
+              </select>
+            </div>
           </div>
-        </div>
-        <button className="btn" onClick={analyze} disabled={busy || text.trim().length < 10}>
-          {busy ? "Checking…" : "Check for hidden costs"}
-        </button>
-        {err && <div className="notice">{err}</div>}
+          <button className="btn mt-5 w-full sm:w-auto" onClick={analyze} disabled={busy || text.trim().length < 10}>
+            <FileSearch size={18} aria-hidden />{busy ? t("q.checking") : t("q.check")}
+          </button>
+          {err && <div className="mt-3"><ErrorState onRetry={analyze} /></div>}
+        </section>
+
+        <aside aria-live="polite" aria-busy={busy}>
+          {busy && !res ? (
+            <div className="card space-y-3"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-9 w-1/2" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/3" /></div>
+          ) : !res ? (
+            <div className="card"><EmptyState icon={FileSearch} title={t("q.emptyTitle")} body={t("q.emptyBody")} /></div>
+          ) : a ? (
+            <section className="card sticky top-6" aria-labelledby="sum-h">
+              <h2 id="sum-h" className="sr-only">{t("q.likely")}</h2>
+              {res.procedure && <p className="text-[13px] text-sub">{pick(lang, res.procedure.name, res.procedure.name_hi)}</p>}
+              <dl className="mt-1 divide-y divide-line">
+                <div className="flex items-baseline justify-between gap-3 py-2.5"><dt className="text-[14px] text-body">{t("q.quoted")}</dt><dd className="num text-[16px] font-semibold text-ink">{inr(a.quoted)}</dd></div>
+                <div className="py-3">
+                  <dt className="text-[14px] font-semibold text-ink">{t("q.likely")}</dt>
+                  <dd className="money-xl num mt-0.5">{inr(a.likely)}</dd>
+                  {pct > 0 && <dd className="mt-1 text-[13.5px] font-medium text-warn">{t("q.higher", { p: pct })}</dd>}
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-2.5"><dt className="text-[14px] text-body">{t("q.max")}</dt><dd className="num text-[16px] font-semibold text-ink">{inr(a.possible_max)}</dd></div>
+              </dl>
+              <div className="mt-2" aria-hidden>
+                <div className="relative h-3 overflow-hidden rounded-full bg-warn-bg ring-1 ring-inset ring-amber-200">
+                  <div className="bar-fill absolute inset-y-0 left-0 bg-amber-400" style={{ width: `${(a.likely / a.possible_max) * 100}%` }} />
+                  <div className="bar-fill absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${(a.quoted / a.possible_max) * 100}%` }} />
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-sub">
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-brand-700" />{t("q.quoted")}</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-amber-400" />{t("q.excluded")}</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-warn-bg ring-1 ring-amber-300" />{t("q.unclear")}</span>
+                </div>
+              </div>
+              <p className="mt-4 rounded-xl bg-warn-bg px-3.5 py-2.5 text-[14px] font-semibold text-warn">{t("q.extra", { x: inr(a.hidden_likely) })}</p>
+              <p className="hint mt-2">{t("q.maxNote")}</p>
+            </section>
+          ) : (
+            <div className="notice">{t("q.noTotal")}</div>
+          )}
+        </aside>
       </div>
 
       {res && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_360px]" aria-live="polite">
-          <div className="card">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="font-semibold">What the quotation covers {res.procedure && <span className="font-normal text-black/50">· {res.procedure.name}</span>}</h2>
-              <span className="text-xs text-black/40">engine: {res.engine}</span>
-            </div>
-            <ul className="divide-y divide-black/5">
-              {res.heads.map((h) => (
-                <li key={h.key} className="flex items-start justify-between gap-3 py-2">
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${STATUS[h.status].cls}`}>{STATUS[h.status].mark}</span>
-                    <div>
-                      <p className="text-sm font-medium">{hindi ? h.label_hi : h.label}</p>
-                      <p className="text-xs text-black/50">{STATUS[h.status].label}{h.evidence ? ` · “${h.evidence}”` : ""}</p>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <section className="card" aria-labelledby="br-h">
+            <h2 id="br-h" className="section-title">{t("q.breakdown")}</h2>
+            <div className="mt-2 space-y-5">
+              {GROUPS.map((g) => {
+                const heads = res.heads.filter((h) => h.status === g.status);
+                if (!heads.length) return null;
+                return (
+                  <div key={g.status}>
+                    <div className="flex items-center gap-2 border-b border-line pb-2">
+                      <g.icon size={18} aria-hidden className={g.tone} />
+                      <h3 className="text-[15px] font-semibold text-ink">{t(g.title)}</h3>
+                      <span className={`num rounded-full px-2 text-[12px] font-semibold ${g.chip}`}>{heads.length}</span>
                     </div>
+                    <p className="hint mt-1.5">{t(g.help)}</p>
+                    <ul className="mt-1 divide-y divide-line/70">
+                      {heads.map((h) => (
+                        <li key={h.key} className="flex items-start justify-between gap-4 py-2.5">
+                          <div className="min-w-0">
+                            <p className="text-[14.5px] font-medium text-ink">{pick(lang, h.label, h.label_hi)}</p>
+                            {h.evidence && <p className="mt-0.5 text-[12.5px] text-sub">{t("q.quotedText")}: “{h.evidence}”</p>}
+                          </div>
+                          {g.status !== "included" && (
+                            <span className="shrink-0 text-right">
+                              {h.estimated_amount
+                                ? <><span className={`num block text-[14.5px] font-semibold ${g.tone}`}>+ {inr(h.estimated_amount)}</span><span className="block text-[11.5px] text-muted">{t("c.estimated")}</span></>
+                                : <span className="block text-[13px] text-muted">—</span>}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <span className="shrink-0 text-right text-sm tabular-nums">
-                    {h.status !== "included" && h.estimated_amount ? `+ ${inr(h.estimated_amount)}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="space-y-4">
-            {res.adjusted_total ? (
-              <div className="card border-2 border-amber-400">
-                <p className="text-xs font-medium uppercase tracking-wide text-amber-800">Realistic total</p>
-                <dl className="mt-2 space-y-1 text-sm">
-                  <div className="flex justify-between"><dt>Quoted by hospital</dt><dd className="tabular-nums">{inr(res.adjusted_total.quoted)}</dd></div>
-                  <div className="flex justify-between"><dt>Items listed as extra</dt><dd className="tabular-nums">+ {inr(res.adjusted_total.hidden_likely)}</dd></div>
-                  <div className="flex justify-between border-t pt-1 font-semibold"><dt>Likely bill</dt><dd className="tabular-nums">{inr(res.adjusted_total.likely)}</dd></div>
-                  <div className="flex justify-between text-black/60"><dt>If unmentioned items are charged too</dt><dd className="tabular-nums">{inr(res.adjusted_total.possible_max)}</dd></div>
-                </dl>
-                <p className="mt-2 text-sm">
-                  The likely bill is about <b>{Math.round((res.adjusted_total.likely / res.adjusted_total.quoted - 1) * 100)}% higher</b> than the quoted amount.
-                </p>
-              </div>
-            ) : (
-              <div className="notice">We could not find a total amount in the quotation. The item checklist still applies.</div>
-            )}
-
-            <div className="card">
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="font-semibold">Ask the hospital</h2>
-                <button className="chip-gray" onClick={() => setHindi(!hindi)} aria-pressed={hindi}>{hindi ? "English" : "हिंदी"}</button>
-              </div>
-              <ol className="list-decimal space-y-1.5 pl-5 text-sm" lang={hindi ? "hi" : "en"}>
-                {res.questions.map((q) => <li key={q.head}>{hindi ? q.hi : q.en}</li>)}
-              </ol>
-              <button className="btn-ghost mt-3 w-full" onClick={() => navigator.clipboard?.writeText(res.questions.map((q, i) => `${i + 1}. ${hindi ? q.hi : q.en}`).join("\n"))}>
-                Copy questions
-              </button>
+                );
+              })}
             </div>
-            <p className="notice">{res.note}</p>
-          </div>
+            {res.note && <p className="hint mt-4 border-t border-line pt-3">{res.note}</p>}
+          </section>
+
+          <section className="card h-fit" aria-labelledby="ask-h">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="ask-h" className="section-title">{t("q.ask")}</h2>
+              <div role="group" aria-label={t("q.qLang")} className="seg w-[104px] grid-cols-2">
+                <button type="button" className="seg-btn min-h-9" aria-pressed={ql === "en"} onClick={() => setQLang("en")}>EN</button>
+                <button type="button" className="seg-btn min-h-9" aria-pressed={ql === "hi"} onClick={() => setQLang("hi")} lang="hi">हिं</button>
+              </div>
+            </div>
+            <ol className="mt-3 space-y-1" lang={ql}>
+              {res.questions.map((q, i) => {
+                const s = ql === "hi" ? q.hi : q.en;
+                return (
+                  <li key={q.head} className="flex items-start gap-3 py-1.5">
+                    <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[12px] font-semibold text-brand-800">{i + 1}</span>
+                    <p className="flex-1 text-[14.5px] text-body">{s}</p>
+                    <CopyButton text={s} label={t("q.copyOne")} k={q.head} copied={copied} copy={copy} />
+                  </li>
+                );
+              })}
+            </ol>
+            <button className="btn-ghost mt-3 w-full" onClick={() => copy(questionsText, "all")}>
+              {copied === "all" ? t("c.copied") : t("q.copyAll")}
+            </button>
+            <Link href={res.procedure ? `/compare?code=${res.procedure.code}` : "/compare"} className="btn-quiet mt-2 w-full justify-center">
+              {t("q.next")}<ArrowRight size={16} aria-hidden />
+            </Link>
+          </section>
         </div>
       )}
     </div>

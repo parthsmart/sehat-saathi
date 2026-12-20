@@ -1,25 +1,36 @@
 "use client";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Plus, Scale, Star } from "lucide-react";
 import { api, inr, ROOMS } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
+import { pick, useT, type TKey } from "@/lib/i18n";
+import { ConfidenceTag, EmptyState, ErrorState, Range, Skeleton } from "@/components/ui";
 
-const PRIORITIES = [
-  { key: "cost", label: "Low cost" },
-  { key: "distance", label: "Close by" },
-  { key: "quality", label: "Patient rating" },
-  { key: "accreditation", label: "NABH accreditation" },
-];
+type Hosp = {
+  id: number; rank: number; score: number; name: string; category: string; distance_km: number; rating: number; cost: number;
+  ml_range: { low: number; high: number }; confidence: string; score_parts: Record<string, number>; reasons: string[];
+};
+type Res = {
+  procedure: { code: string; name: string; name_hi?: string }; results: Hosp[]; recommended: number | null; label: string;
+  savings: null | { cheapest: string; most_expensive: string; difference: number };
+};
+const PRIORITIES = ["cost", "distance", "quality", "accreditation"] as const;
+const PART_COLOR = ["bg-brand-700", "bg-accent", "bg-amber-400", "bg-brand-300"];
 
 export default function Compare() {
+  const { t, lang } = useT();
   const cities = useCities();
   const procs = useProcedures();
   const [code, setCode] = useState("SX-CAT");
   const [city, setCity] = useState("Lucknow");
   const [room, setRoom] = useState("general");
   const [weights, setWeights] = useState({ cost: 4, distance: 3, quality: 3, accreditation: 1 });
-  const [res, setRes] = useState<any>(null);
-  const [err, setErr] = useState("");
+  const [res, setRes] = useState<Res | null>(null);
+  const [err, setErr] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<number | null>(null);
+  const reqId = useRef(0);
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
@@ -28,101 +39,138 @@ export default function Compare() {
   }, []);
 
   async function run() {
-    setErr("");
+    const id = ++reqId.current;
+    setErr(false); setBusy(true);
     try {
-      setRes(await api("/api/compare", { body: { procedure_code: code, city, room, weights, max_distance_km: 40 } }));
-    } catch (e: any) { setErr(e.message); }
+      const r = await api<Res>("/api/compare", { body: { procedure_code: code, city, room, weights, max_distance_km: 40 } });
+      if (id === reqId.current) setRes(r);
+    } catch { if (id === reqId.current) setErr(true); } finally { if (id === reqId.current) setBusy(false); }
   }
-  useEffect(() => { if (procs.length) run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [procs.length, code, city, room, weights]);
+  useEffect(() => { if (procs.length) run(); }, [procs.length, code, city, room, weights]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function addToPlan(h: any) {
-    const plans = await api<any[]>("/api/plans");
-    const item = { kind: "procedure", title: `${res.procedure.name} at ${h.name}`, hospital_id: h.id, estimated_cost: h.cost };
-    if (plans.length) await api(`/api/plans/${plans[0].id}/items`, { body: item });
-    else await api("/api/plans", { body: { title: res.procedure.name, budget: Math.round(h.cost * 1.2), items: [item] } });
-    setAdded(h.id);
+  async function addToPlan(h: Hosp) {
+    if (!res) return;
+    try {
+      const plans = await api<{ id: number }[]>("/api/plans");
+      const item = { kind: "procedure", title: `${res.procedure.name} at ${h.name}`, hospital_id: h.id, estimated_cost: h.cost };
+      if (plans.length) await api(`/api/plans/${plans[0].id}/items`, { body: item });
+      else await api("/api/plans", { body: { title: res.procedure.name, budget: Math.round(h.cost * 1.2), items: [item] } });
+      setAdded(h.id);
+    } catch { setErr(true); }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="card grid gap-3 md:grid-cols-4">
-        <div className="md:col-span-2">
-          <label className="label">Treatment</label>
-          <select className="input" value={code} onChange={(e) => setCode(e.target.value)}>
-            {procs.filter((p) => p.category !== "consultation").map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label">City</label>
-          <select className="input" value={city} onChange={(e) => setCity(e.target.value)}>
-            {cities.map((c) => <option key={c.name}>{c.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label">Room</label>
-          <select className="input" value={room} onChange={(e) => setRoom(e.target.value)}>
-            {ROOMS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-          </select>
-        </div>
-        <div className="md:col-span-4">
-          <p className="label">What matters most to you?</p>
-          <div className="grid gap-3 sm:grid-cols-4">
-            {PRIORITIES.map((p) => (
-              <label key={p.key} className="text-sm">
-                {p.label} <span className="text-black/40">({weights[p.key as keyof typeof weights]})</span>
-                <input type="range" min={0} max={5} value={weights[p.key as keyof typeof weights]} className="w-full"
-                  onChange={(e) => setWeights((w) => ({ ...w, [p.key]: +e.target.value }))} />
-              </label>
-            ))}
+    <div className="space-y-6">
+      <header>
+        <h1 className="page-title">{t("cmp.title")}</h1>
+        <p className="page-sub mt-1.5">{t("cmp.sub")}</p>
+      </header>
+
+      <section className="card space-y-4">
+        <div className="grid gap-3 md:grid-cols-4">
+          <div className="md:col-span-2">
+            <label className="label" htmlFor="c-proc">{t("cmp.treatment")}</label>
+            <select id="c-proc" className="input mt-1.5" value={code} onChange={(e) => setCode(e.target.value)}>
+              {procs.filter((p) => p.category !== "consultation").map((p) => <option key={p.code} value={p.code}>{pick(lang, p.name, p.name_hi)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="c-city">{t("cmp.city")}</label>
+            <select id="c-city" className="input mt-1.5" value={city} onChange={(e) => setCity(e.target.value)}>
+              {cities.map((c) => <option key={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="c-room">{t("cmp.room")}</label>
+            <select id="c-room" className="input mt-1.5" value={room} onChange={(e) => setRoom(e.target.value)}>
+              {ROOMS.map((r) => <option key={r.value} value={r.value}>{t(`c.room.${r.value}` as TKey)}</option>)}
+            </select>
           </div>
         </div>
-      </div>
-      {err && <p className="text-sm text-red-600">{err}</p>}
+        <details className="group border-t border-line pt-3">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[14.5px] font-semibold text-ink">
+            {t("cmp.matters")}<ChevronDown size={18} aria-hidden className="text-sub transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PRIORITIES.map((k, i) => (
+              <div key={k}>
+                <p className="flex items-center justify-between text-[14px] text-body" aria-hidden>
+                  <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-sm ${PART_COLOR[i]}`} />{t(`cmp.w.${k}` as TKey)}</span>
+                  <span className="num font-semibold text-ink">{weights[k]}</span>
+                </p>
+                <Range min={0} max={5} value={weights[k]} label={t(`cmp.w.${k}` as TKey)} valueText={`${weights[k]} / 5`}
+                  onChange={(v) => setWeights((w) => ({ ...w, [k]: v }))} />
+              </div>
+            ))}
+          </div>
+        </details>
+      </section>
 
-      {res && res.savings && (
-        <div className="card bg-brand-50 text-sm">
-          💡 Choosing <b>{res.savings.cheapest}</b> instead of <b>{res.savings.most_expensive}</b> could save about{" "}
-          <b>{inr(res.savings.difference)}</b> on {res.procedure.name}.
-        </div>
-      )}
+      {err && <ErrorState onRetry={run} />}
+      {!res && !err && <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="card space-y-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-8 w-1/3" /><Skeleton className="h-16 w-full" /></div>)}</div>}
 
       {res && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {res.results.map((h: any) => (
-            <div key={h.id} className={`card ${h.id === res.recommended ? "ring-2 ring-brand-500" : ""}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs text-black/50">#{h.rank} · score {h.score}</p>
-                  <h3 className="font-semibold">{h.name}</h3>
-                  <p className="text-xs capitalize text-black/50">{h.category} · {h.distance_km} km · ★ {h.rating}</p>
-                </div>
-                {h.id === res.recommended && <span className="chip">Recommended</span>}
-              </div>
-              <div className="mt-3 flex items-end justify-between">
-                <div>
-                  <p className="text-xs text-black/50">Listed package price</p>
-                  <p className="text-xl font-semibold text-brand-700">{inr(h.cost)}</p>
-                </div>
-                <p className="text-right text-xs text-black/50">ML range for this hospital type<br />{inr(h.ml_range.low)} – {inr(h.ml_range.high)} ({h.confidence})</p>
-              </div>
-              <div className="mt-3 flex h-2 overflow-hidden rounded bg-black/5">
-                {Object.entries(h.score_parts).map(([k, v]: any, i) => (
-                  <div key={k} title={`${k}: ${(v * 100).toFixed(0)}`} style={{ width: `${v * 100}%` }}
-                    className={["bg-brand-600", "bg-sky-500", "bg-amber-400", "bg-purple-400"][i]} />
-                ))}
-              </div>
-              <ul className="mt-3 list-disc space-y-0.5 pl-4 text-sm text-black/70">
-                {h.reasons.map((r: string) => <li key={r}>{r}</li>)}
-              </ul>
-              <button className="btn-ghost mt-3" onClick={() => addToPlan(h)} disabled={added === h.id}>
-                {added === h.id ? "Added to plan ✓" : "Add to my plan"}
-              </button>
+        <div className={`space-y-4 transition-opacity ${busy ? "opacity-70" : ""}`} aria-live="polite">
+          {res.savings && res.savings.difference > 0 && (
+            <div className="rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-[14.5px] text-brand-900">
+              <p>{t("cmp.savings", { a: res.savings.cheapest, b: res.savings.most_expensive, x: inr(res.savings.difference) })}</p>
+              <p className="mt-1 text-[13px] text-brand-800">{t("cmp.cheapNote")}</p>
             </div>
-          ))}
-          {res.results.length === 0 && <p className="text-sm text-black/50">No hospitals in this city offer this treatment within 40 km.</p>}
+          )}
+          {res.results.length === 0 ? (
+            <div className="card"><EmptyState icon={Scale} title={t("cmp.empty")} /></div>
+          ) : (
+            <ol className="grid gap-4 md:grid-cols-2">
+              {res.results.map((h) => {
+                const rec = h.id === res.recommended;
+                return (
+                  <li key={h.id} className={`card flex flex-col ${rec ? "ring-2 ring-brand-600" : ""}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="num text-[12.5px] text-sub">#{h.rank}</p>
+                        <h2 className="text-[17px] font-semibold text-ink">{h.name}</h2>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-sub">
+                          <span>{t(`c.cat.${h.category}` as TKey)}</span><span aria-hidden>·</span>
+                          <span className="num">{h.distance_km} km</span><span aria-hidden>·</span>
+                          <span className="inline-flex items-center gap-0.5"><Star size={12} aria-hidden className="fill-amber-400 text-amber-400" />{h.rating}</span>
+                        </p>
+                      </div>
+                      {rec && <span className="chip shrink-0">{t("cmp.recommended")}</span>}
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+                      <div>
+                        <p className="text-[12.5px] text-sub">{t("cmp.package")}</p>
+                        <p className="num text-[24px] font-semibold text-ink">{inr(h.cost)}</p>
+                      </div>
+                      <div className="text-right text-[12.5px] text-sub">
+                        <p>{t("cmp.mlRange")}</p>
+                        <p className="num font-medium text-body">{inr(h.ml_range.low)} – {inr(h.ml_range.high)}</p>
+                        <div className="mt-1 flex justify-end"><ConfidenceTag level={h.confidence} /></div>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-line" role="img"
+                      aria-label={Object.entries(h.score_parts).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}`).join(", ")}>
+                      {Object.entries(h.score_parts).map(([k, v], i) => (
+                        <div key={k} style={{ width: `${v * 100}%` }} className={PART_COLOR[i] ?? "bg-brand-200"} />
+                      ))}
+                    </div>
+                    <ul className="mt-3 flex-1 space-y-1 text-[14px] text-body">
+                      {h.reasons.map((r) => <li key={r} className="flex gap-2"><Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ok" />{r}</li>)}
+                    </ul>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button className="btn-ghost" onClick={() => addToPlan(h)} disabled={added === h.id}>
+                        {added === h.id ? <><Check size={16} aria-hidden />{t("cmp.added")}</> : <><Plus size={16} aria-hidden />{t("cmp.add")}</>}
+                      </button>
+                      {added === h.id && <Link href="/plans" className="btn-quiet">{t("nav.plans")}</Link>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <p className="hint">{res.label}</p>
         </div>
       )}
-      {res && <p className="notice">{res.label} Score colours: cost · distance · rating · accreditation.</p>}
     </div>
   );
 }
