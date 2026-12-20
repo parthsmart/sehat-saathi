@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..ml import cost_model
+from ..ml import cost_model, triage_model
 from ..models import City, Doctor, Hospital, HospitalPrice, Plan, Procedure
 from .facilities import hospital_dict
 
@@ -30,7 +30,9 @@ def stats(db: Session = Depends(get_db)):
         "doctors": db.query(Doctor).count(), "procedures": db.query(Procedure).count(),
         "price_points": db.query(HospitalPrice).count(), "plans": db.query(Plan).count(),
         "facilities_by_category": by_cat, "facilities_by_type": by_type,
+        "real_facilities": db.query(Hospital).filter(Hospital.source == "osm").count(),
         "cost_model": cost_model.get_model(db).metrics,
+        "triage_model": triage_model.get_model().metrics,
     }
 
 

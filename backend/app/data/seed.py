@@ -35,7 +35,7 @@ LANGS_BY_STATE = {
     "Tamil Nadu": ["English", "Tamil"],
     "Maharashtra": ["English", "Hindi", "Marathi"],
 }
-CAPS = {"hospital": 30, "clinic": 10, "diagnostic": 5}
+CAPS = {"hospital": 80, "clinic": 30, "diagnostic": 15}
 MIN_HOSPITALS = 6
 
 GOV_RE = re.compile(
@@ -91,20 +91,27 @@ NAME_SPECIALTY = [  # a specialty hospital named after what it treats
 # --------------------------------------------------------------------------- entry point
 
 def seed(db: Session, rng_seed: int = 42) -> None:
+    """Fill an empty database. On an existing one, only add cities that are new in reference.CITIES:
+    nothing that exists is changed or deleted, so saved plans keep their hospitals."""
     _upgrade_schema(db)
-    if db.query(City).count():
+    have = {name for (name,) in db.query(City.name)}
+    todo = [c for c in CITIES if c[0] not in have]
+    if not todo:
         return
-    rng = random.Random(rng_seed)
+    rng = random.Random(rng_seed + len(have))
 
-    procedures = [
-        Procedure(code=c, name=n, name_hi=h, category=cat, specialty=sp, base_cost=b, los_days=los,
-                  pre_tests=pt, follow_ups=fu, pmjay=_pmjay(c))
-        for c, n, h, cat, sp, b, los, pt, fu in PROCEDURES
-    ]
-    db.add_all(procedures)
+    if have:
+        procedures = db.query(Procedure).all()
+    else:
+        procedures = [
+            Procedure(code=c, name=n, name_hi=h, category=cat, specialty=sp, base_cost=b, los_days=los,
+                      pre_tests=pt, follow_ups=fu, pmjay=_pmjay(c))
+            for c, n, h, cat, sp, b, los, pt, fu in PROCEDURES
+        ]
+        db.add_all(procedures)
 
     snapshot = json.loads(OSM_FILE.read_text(encoding="utf-8"))["cities"] if OSM_FILE.exists() else {}
-    for cname, state, tier, lat, lng in CITIES:
+    for cname, state, tier, lat, lng in todo:
         city = City(name=cname, state=state, tier=tier, lat=lat, lng=lng)
         db.add(city)
         db.flush()
@@ -120,10 +127,12 @@ def seed(db: Session, rng_seed: int = 42) -> None:
             _add_doctors(db, rng, h, state)
             _add_prices(db, rng, h, city.tier, procedures)
     db.commit()
+    if have:  # new facilities: the cost model must learn their prices
+        (settings.model_dir / "cost_model.joblib").unlink(missing_ok=True)
 
 
 def _upgrade_schema(db: Session) -> None:
-    """Older databases lack the data-source columns: rebuild the reference tables (user plans are kept)."""
+    """Older SQLite databases lack the data-source columns: rebuild the reference tables (user plans are kept)."""
     engine = db.get_bind()
     insp = inspect(engine)
     if not insp.has_table("hospitals"):

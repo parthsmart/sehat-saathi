@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ExternalLink, LocateFixed, MapPin, Phone, SlidersHorizontal, X } from "lucide-react";
 import { api, Facility, inr } from "@/lib/api";
-import { useCities, useProcedures } from "@/lib/hooks";
+import { useCities, useGeo, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { EmptyState, ErrorState, Range, Sheet, Skeleton } from "@/components/ui";
 import { DoctorList, todayKey, WEEK, type DoctorHit } from "@/components/DoctorList";
@@ -30,7 +30,10 @@ export default function Discover() {
   const [f, setF] = useState({ specialty: "", facility_type: "", procedure: "", max_distance_km: 25, emergency: false, pmjay: false, nabh: false, sort: "distance" });
   const [results, setResults] = useState<Facility[] | null>(null);
   const [err, setErr] = useState(false);
-  const [locErr, setLocErr] = useState(false);
+  const geo = useGeo();
+  const [fromGps, setFromGps] = useState(false);
+  const [live, setLive] = useState<Facility[] | null>(null);
+  const [liveState, setLiveState] = useState<"idle" | "loading" | "error">("idle");
   const [selected, setSelected] = useState<Detail | null>(null);
   const [sheet, setSheet] = useState(false);
   const [view, setView] = useState<"list" | "map">("list");
@@ -71,6 +74,23 @@ export default function Discover() {
   }
   useEffect(load, [center, f]);
 
+  // Outside our database cities (or where it has little), ask OpenStreetMap what is really nearby.
+  const needLive = fromGps && !!center && !!geo.nearest && (!geo.nearest.covered || (results !== null && results.length < 5));
+  useEffect(() => {
+    if (!needLive || !center) { setLive(null); setLiveState("idle"); return; }
+    const qs = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), radius_km: String(Math.min(f.max_distance_km, 25)) });
+    if (f.emergency) qs.set("emergency", "true");
+    setLiveState("loading");
+    let gone = false;
+    api<{ results: Facility[] }>(`/api/facilities/live?${qs}`)
+      .then((r) => { if (!gone) { setLive(r.results.map((x, i) => ({ ...x, id: -(i + 1) }))); setLiveState("idle"); } })  // negative id = live, not in our DB
+      .catch(() => { if (!gone) { setLive(null); setLiveState("error"); } });
+    return () => { gone = true; };
+  }, [needLive, center, f.max_distance_km, f.emergency]);
+  const shown: Facility[] | null = results === null ? null
+    : [...results, ...(live ?? []).filter((l) => !results.some((r) => r.name.toLowerCase() === l.name.toLowerCase()))]
+        .sort((a, b) => (f.sort === "distance" ? (a.distance_km ?? 0) - (b.distance_km ?? 0) : 0));
+
   function loadDocs() {
     if (!center || mode !== "doc") return;
     const id = ++docReq.current;
@@ -96,11 +116,13 @@ export default function Discover() {
   }
 
   function locate() {
-    setLocErr(false);
-    navigator.geolocation?.getCurrentPosition((p) => setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }), () => setLocErr(true));
+    geo.locate().then((here) => { if (here) { setCenter(here); setFromGps(true); } });
   }
+  useEffect(() => { if (geo.nearest?.covered) setCity(geo.nearest.city); }, [geo.nearest]);
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
-  const open = (fac: { id: number }) => api<Detail>(`/api/facilities/${fac.id}`).then((d) => {
+  const open = (fac: { id: number } & Partial<Facility>) => fac.id < 0
+    ? (setSelected({ ...(fac as Facility), doctors: [], prices: [] } as Detail), requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })))
+    : api<Detail>(`/api/facilities/${fac.id}`).then((d) => {
     setSelected(d);
     requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }).catch(() => setErr(true));
@@ -109,7 +131,8 @@ export default function Discover() {
     ? [f.specialty, df.max_fee < FEE_ANY, df.day, df.language, df.min_experience, df.pmjay].filter(Boolean).length
     : [f.specialty, f.facility_type, f.procedure, f.emergency, f.pmjay, f.nabh].filter(Boolean).length;
   const today = todayKey();
-  const shownCount = mode === "doc" ? docs?.count ?? 0 : results?.length ?? 0;
+  const shownCount = mode === "doc" ? docs?.count ?? 0 : shown?.length ?? 0;
+  const geoMsg: Partial<Record<string, TKey>> = { denied: "d.locDenied", unavailable: "d.locUnavailable", timeout: "d.locTimeout", unsupported: "d.locUnsupported" };
 
   const docFilters = (
     <>
@@ -162,11 +185,18 @@ export default function Discover() {
       </div>
       <div>
         <label className="label" htmlFor="d-city">{t("d.city")}</label>
-        <select id="d-city" className="input mt-1.5" value={city} onChange={(e) => { setCity(e.target.value); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
+        <select id="d-city" className="input mt-1.5" value={city} onChange={(e) => { setCity(e.target.value); setFromGps(false); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
           {cities.map((c) => <option key={c.name}>{c.name}</option>)}
         </select>
-        <button type="button" onClick={locate} className="btn-quiet mt-1 px-0"><LocateFixed size={16} aria-hidden />{t("d.locate")}</button>
-        {locErr && <p className="hint text-warn">{t("d.locDenied")}</p>}
+        <button type="button" onClick={locate} disabled={geo.status === "locating"} className="btn-quiet mt-1 px-0">
+          <LocateFixed size={16} aria-hidden className={geo.status === "locating" ? "animate-pulse" : ""} />{geo.status === "locating" ? t("d.locating") : t("d.locate")}
+        </button>
+        <div aria-live="polite">
+          {geoMsg[geo.status] && <p className="hint text-warn">{t(geoMsg[geo.status]!)}</p>}
+          {fromGps && geo.status === "ok" && geo.nearest && (geo.nearest.covered
+            ? <p className="hint">{t("d.nearCovered", { city: geo.nearest.city })}</p>
+            : <p className="hint">{t("d.nearOutside", { km: Math.round(geo.nearest.distance_km), city: geo.nearest.city })}</p>)}
+        </div>
       </div>
       <div>
         <label className="label" htmlFor="d-spec">{t("d.specialty")}</label>
@@ -217,7 +247,7 @@ export default function Discover() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="page-title">{t("d.title")}</h1>
-          {(mode === "doc" ? docs : results) && <p className="page-sub mt-1.5" aria-live="polite">{mode === "doc" ? t("d.docResults", { n: shownCount }) : t("d.results", { n: shownCount })} · {city}</p>}
+          {(mode === "doc" ? docs : results) && <p className="page-sub mt-1.5" aria-live="polite">{mode === "doc" ? t("d.docResults", { n: shownCount }) : t("d.results", { n: shownCount })} · {fromGps ? t("d.nearYou") : city}</p>}
         </div>
         <div className="flex gap-2 lg:hidden">
           <button type="button" className="btn-ghost" onClick={() => setSheet(true)}>
@@ -253,19 +283,23 @@ export default function Discover() {
           ) : <>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className={`${view === "map" ? "" : "hidden"} lg:block xl:order-2`}>
-              {center && <div className="relative z-0 overflow-hidden rounded-2xl border border-line"><FacilityMap center={center} facilities={results ?? []} onSelect={open} /></div>}
+              {center && <div className="relative z-0 overflow-hidden rounded-2xl border border-line"><FacilityMap center={center} facilities={shown ?? []} onSelect={open} /></div>}
             </div>
             <section className={`card p-0 ${view === "list" ? "" : "hidden"} lg:block xl:max-h-[420px] xl:overflow-y-auto`} aria-label={t("d.list")}>
-              {results === null ? (
+              {liveState === "loading" && <p className="hint border-b border-line px-4 py-2.5" aria-live="polite">{t("d.liveLoading")}</p>}
+              {liveState === "error" && <p className="hint border-b border-line px-4 py-2.5 text-warn">{t("d.liveError")}</p>}
+              {shown === null ? (
                 <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
-              ) : results.length === 0 ? (
+              ) : shown.length === 0 ? (
                 <EmptyState icon={MapPin} title={t("d.empty")} body={t("d.emptySub")} />
               ) : (
                 <ul className="divide-y divide-line">
-                  {results.map((r) => (
+                  {shown.map((r) => {
+                    const on = selected?.id === r.id;
+                    return (
                     <li key={r.id}>
-                      <button onClick={() => open(r)} aria-current={selected?.id === r.id}
-                        className={`w-full px-4 py-3.5 text-left hover:bg-surface-2 ${selected?.id === r.id ? "bg-brand-50" : ""}`}>
+                      <button onClick={() => open(r)} aria-current={on}
+                        className={`w-full px-4 py-3.5 text-left hover:bg-surface-2 ${on ? "bg-brand-50" : ""}`}>
                         <div className="flex justify-between gap-3">
                           <span className="font-semibold text-ink">{r.name}</span>
                           {r.distance_km != null && <span className="num shrink-0 text-[13px] text-sub">{r.distance_km} km</span>}
@@ -281,7 +315,7 @@ export default function Discover() {
                         </div>
                       </button>
                     </li>
-                  ))}
+                  ); })}
                 </ul>
               )}
             </section>
@@ -302,7 +336,8 @@ export default function Discover() {
                 {selected.phone
                   ? <a href={`tel:${selected.phone}`} className="btn"><Phone size={17} aria-hidden />{t("d.call")}</a>
                   : <span className="chip-gray self-center">{t("src.noPhone")}</span>}
-                <Link href={`/compare?city=${encodeURIComponent(selected.city)}`} className="btn-ghost">{t("d.compare")}</Link>
+                <a href={`https://www.google.com/maps/dir/?api=1&destination=${selected.lat},${selected.lng}`} target="_blank" rel="noopener noreferrer" className="btn-ghost">{t("d.directions")}<ExternalLink size={15} aria-hidden /></a>
+                {selected.id > 0 && <Link href={`/compare?city=${encodeURIComponent(selected.city)}`} className="btn-ghost">{t("d.compare")}</Link>}
                 {osmUrl(selected.osm_id) && <a href={osmUrl(selected.osm_id)!} target="_blank" rel="noopener noreferrer" className="btn-ghost">{t("src.map")}<ExternalLink size={15} aria-hidden /></a>}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
@@ -310,6 +345,7 @@ export default function Discover() {
                 <Rating value={selected.rating} />
                 {!!selected.beds && <span className="chip-gray">{t("src.beds", { n: selected.beds })}</span>}
               </div>
+              {selected.id < 0 ? <p className="notice mt-4">{t("d.liveNote")}</p> : <>
               <dl className="mt-4 space-y-2 text-[14px]">
                 <div><dt className="inline font-semibold text-ink">{t("d.specialties")}: </dt><dd className="inline text-body">{selected.specialties.join(", ")}</dd></div>
                 <div><dt className="inline font-semibold text-ink">{t("d.services")}: </dt><dd className="inline text-body">{selected.services.join(", ")}</dd></div>
@@ -337,8 +373,9 @@ export default function Discover() {
                   </ul>
                 </div>
               </div>
+              </>}
             </section>
-          ) : mode === "hosp" && results && results.length > 0 && <p className="text-[14px] text-sub">{t("d.selectHint")}</p>}
+          ) : mode === "hosp" && shown && shown.length > 0 && <p className="text-[14px] text-sub">{t("d.selectHint")}</p>}
         </div>
       </div>
 

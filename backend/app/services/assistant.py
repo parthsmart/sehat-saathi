@@ -14,7 +14,7 @@ import anthropic
 
 from ..config import BRAND, DISCLAIMER_EN, DISCLAIMER_HI, settings
 from ..data.reference import PROCEDURES, SPECIALTIES
-from ..ml import triage
+from ..ml import triage, triage_model
 from . import conversation, patient_context as pc, symptom_followup
 
 log = logging.getLogger(__name__)
@@ -129,6 +129,8 @@ def chat(messages: list[dict], lang: str | None = None) -> dict:
                     result["follow_up_questions"] = [q]
                     break
 
+    if result.get("urgency") != "emergency":
+        _second_opinion(result, messages)
     if result.get("urgency") == "emergency":
         result["show_emergency"] = True
     result["suggested_tests"] = [{"code": c, "name": DX_NAMES.get(c, c)} for c in result.get("suggested_tests", [])]
@@ -156,6 +158,20 @@ def _clean(o: dict | None, lang: str) -> dict | None:
             "specialties": [{"specialty": x["specialty"], "reason": str(x.get("reason", ""))} for x in specs][:1],
             "suggested_tests": [t for t in (o.get("suggested_tests") or []) if t in DX_CODES][:3],
             "follow_up_questions": [str(q) for q in (o.get("follow_up_questions") or [])][:2]}
+
+
+def _second_opinion(result: dict, messages: list[dict]) -> None:
+    """Our trained symptom classifier (TF-IDF + logistic regression, ml/triage_model.py) reads the user's
+    recent messages and records its top three specialties, and whether the chosen one is among them.
+    It never overrides the reply: it is an auditable cross-check on the LLM and the offline flow."""
+    text = " ".join(m["content"] for m in messages[-6:] if m.get("role") == "user" and m.get("content"))
+    if not text.strip():
+        return
+    ml = triage_model.classify(text)
+    result["model_specialties"] = ml["specialties"]
+    chosen = [x["specialty"] for x in result.get("specialties") or []]
+    if chosen:
+        result["model_agreement"] = "agree" if chosen[0] in [x["specialty"] for x in ml["specialties"]] else "disagree"
 
 
 def _generate_and_review(messages: list[dict], lang: str) -> tuple[dict | None, str]:

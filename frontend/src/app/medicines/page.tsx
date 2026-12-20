@@ -40,14 +40,15 @@ const L = {
   r_strength_differs: ["Strength differs from our reference. Keep what is printed.", "ताकत हमारी सूची से अलग है। जो छपा है वही रखें।"],
   r_found_by_ai: ["Found by AI from a messy line. Check carefully.", "उलझी लाइन से AI ने पहचाना। ध्यान से जांचें।"],
   days: ["{n} days", "{n} दिन"], searchPh: ["Search a medicine or brand", "दवा या ब्रांड खोजें"],
-  per10: ["per 10", "प्रति 10"], cheaper: ["{p}% cheaper", "{p}% सस्ती"], salt: ["Salt", "साल्ट"],
+  per10: ["per 10", "प्रति 10"], jaMrp: ["Jan Aushadhi MRP", "जन औषधि MRP"], est: ["estimate", "अनुमान"],
+  jaSource: ["Generic prices marked \"Jan Aushadhi MRP\" are from the government's official list (janaushadhi.gov.in, checked {d}). Brand prices and other generic prices are estimates.", "\"जन औषधि MRP\" वाली जेनेरिक कीमतें सरकार की आधिकारिक सूची से हैं (janaushadhi.gov.in, {d} को देखी गई)। ब्रांड की कीमतें और बाकी जेनेरिक कीमतें अनुमान हैं।"], cheaper: ["{p}% cheaper", "{p}% सस्ती"], salt: ["Salt", "साल्ट"],
   janAushadhi: ["Same salt, same strength: ask your pharmacist or a Jan Aushadhi Kendra for the generic. Never switch without checking the salt and strength.", "वही साल्ट, वही ताकत: फ़ार्मासिस्ट या जन औषधि केंद्र से जेनेरिक मांगें। साल्ट और ताकत मिलाए बिना दवा न बदलें।"],
   loadErr: ["Could not load. Is the server running?", "लोड नहीं हुआ। क्या सर्वर चल रहा है?"],
 } as const;
 type K = keyof typeof L;
 
 type Price = { price_basis: string; price_basis_hi: string };
-type Cat = Price & { id: string; salt: string; salt_hi: string; strength: string; form: string; purpose: string; purpose_hi: string; brands: string[]; brand_price_per_10: number; generic_price_per_10: number; saving_per_10: number; saving_pct: number };
+type Cat = Price & { id: string; salt: string; salt_hi: string; strength: string; form: string; purpose: string; purpose_hi: string; brands: string[]; brand_price_per_10: number; generic_price_per_10: number; generic_source?: "jan_aushadhi" | "indicative"; jan_aushadhi?: { drug_code: number; product: string; pack: number; mrp: number; as_of: string; url: string } | null; saving_per_10: number; saving_pct: number };
 type Med = { id: number; name: string; catalogue_id: string | null; strength: string; dose: number; times: string[]; with_food: string; end_date: string | null; stock: number | null; salt: string | null; salt_hi: string | null; ended: boolean; days_left: number | null; refill_due: boolean; monthly_cost: (Price & { brand: number; generic: number; saving: number }) | null };
 type Dose = { medication_id: number; name: string; strength: string; dose: number; with_food: string; time: string; scheduled_for: string; status: "taken" | "skipped" | "due" | "missed" | "upcoming" };
 type Today = { doses: Dose[]; counts: Record<string, number>; as_needed: Med[]; refills: Med[] };
@@ -465,14 +466,16 @@ function SaveView({ s, lang }: Common) {
               </div>
               <div className="flex items-center gap-4 text-right">
                 <div><p className="text-[11.5px] text-muted">{s("brand")}</p><p className="num text-[14px] text-body line-through decoration-muted">{inr(h.brand_price_per_10)}</p></div>
-                <div><p className="text-[11.5px] text-muted">{s("generic")}</p><p className="num text-[15px] font-semibold text-ink">{inr(h.generic_price_per_10)}</p></div>
+                <div><p className="text-[11.5px] text-muted">{s("generic")}</p><p className="num text-[15px] font-semibold text-ink">{inr(h.generic_price_per_10)}</p>
+                  <p className="text-[11px] text-muted" title={h.jan_aushadhi ? `${h.jan_aushadhi.product} · ${h.jan_aushadhi.pack} = ₹${h.jan_aushadhi.mrp}` : undefined}>{h.jan_aushadhi ? s("jaMrp") : s("est")}</p></div>
                 <span className="rounded-full bg-ok-bg px-2.5 py-0.5 text-[12.5px] font-semibold text-ok">{s("cheaper", { p: h.saving_pct })}</span>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {basis && <p className="hint mt-3">{basis} ({s("per10")})</p>}
+      {hits?.some((h) => h.jan_aushadhi) ? <p className="hint mt-3">{s("jaSource", { d: hits.find((h) => h.jan_aushadhi)!.jan_aushadhi!.as_of })} ({s("per10")})</p>
+        : basis && <p className="hint mt-3">{basis} ({s("per10")})</p>}
     </section>
   );
 }

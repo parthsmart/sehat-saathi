@@ -1,4 +1,4 @@
-"""Download real healthcare facilities for our 20 cities from OpenStreetMap (Overpass API).
+"""Download real healthcare facilities for every city in reference.CITIES from OpenStreetMap (Overpass API).
 
 Writes a snapshot to app/data/osm_facilities.json, which the seed uses on first start, so the app
 never needs the internet for this. Re-run to fill in missing cities (add --refresh to download every city again):
@@ -21,8 +21,9 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.data.reference import CITIES  # noqa: E402
+from app.services.live_osm import rows_from_elements  # noqa: E402
 
-ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+ENDPOINTS = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 RADIUS_M = 15000
 OUT = Path(__file__).resolve().parents[1] / "app" / "data" / "osm_facilities.json"
 KEEP = [
@@ -74,19 +75,7 @@ def main() -> None:
             if name in out["cities"] and "--refresh" not in sys.argv:
                 continue
             els = fetch(client, query(lat, lng))
-            seen, rows = set(), []
-            for e in els:
-                tags = e.get("tags", {})
-                c = e.get("center") or e
-                if "lat" not in c:
-                    continue
-                key = (tags["name"].strip().lower(), round(c["lat"], 3), round(c["lon"], 3))
-                if key in seen:
-                    continue
-                seen.add(key)
-                rows.append({"osm": f"{e['type']}/{e['id']}", "lat": round(c["lat"], 6), "lng": round(c["lon"], 6),
-                             **{k: tags[k].strip() for k in KEEP if k in tags}})
-            rows.sort(key=lambda r: r["osm"])
+            rows = rows_from_elements(els)
             out["cities"][name] = rows
             OUT.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
             print(f"{name}: {len(rows)}", flush=True)

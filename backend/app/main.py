@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import BRAND, settings
 from .data.seed import seed
 from .db import Base, SessionLocal, engine
-from .ml import cost_model
+from .ml import cost_model, triage_model
 from .routers import admin, assistant, costs, facilities, journey, medicines, plans, scan
 
 logging.basicConfig(level=logging.INFO)
@@ -19,6 +19,7 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         seed(db)
         cost_model.get_model(db)  # loads, or trains on first run (~10–30 s)
+    triage_model.get_model()  # symptom classifier: loads, or trains in a few seconds
     yield
 
 

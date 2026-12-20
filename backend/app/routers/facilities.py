@@ -83,12 +83,45 @@ def search_facilities(
     return {"count": len(out), "results": out[:limit]}
 
 
+COVERED_KM = 40  # a point this close to a city centre is inside our database coverage
+
+
+@router.get("/cities/nearest")
+def nearest_city(lat: float, lng: float, db: Session = Depends(get_db)):
+    """The covered city closest to a GPS point, and whether the point is inside its coverage."""
+    ranked = sorted(((haversine_km(lat, lng, c.lat, c.lng), c) for c in db.query(City)), key=lambda x: x[0])
+    if not ranked:
+        raise HTTPException(404, "No cities")
+    d, c = ranked[0]
+    return {"city": c.name, "state": c.state, "tier": c.tier, "lat": c.lat, "lng": c.lng,
+            "distance_km": round(d, 1), "covered": d <= COVERED_KM}
+
+
+@router.get("/facilities/live")
+def live_nearby(lat: float, lng: float, radius_km: float = Query(10, ge=1, le=25), emergency: bool = False, limit: int = 40):
+    """Real facilities around any point in India, straight from OpenStreetMap (no prices or doctors)."""
+    from ..services import live_osm
+    try:
+        results = live_osm.nearby(lat, lng, radius_km, emergency, limit)
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+    return {"count": len(results), "results": results, "source": "OpenStreetMap (live)",
+            "attribution": "© OpenStreetMap contributors"}
+
+
 @router.get("/facilities/emergency")
 def emergency(lat: float, lng: float, limit: int = 5, db: Session = Depends(get_db)):
     hs = db.query(Hospital).options(selectinload(Hospital.city)).filter(Hospital.emergency_24x7.is_(True)).all()
     ranked = sorted(((haversine_km(lat, lng, h.lat, h.lng), h) for h in hs), key=lambda x: x[0])[:limit]
-    return {"helplines": {"ambulance": "108", "emergency": "112"},
-            "results": [hospital_dict(h, d) for d, h in ranked]}
+    results = [hospital_dict(h, d) for d, h in ranked]
+    if not ranked or ranked[0][0] > 15:  # outside our cities: ask OpenStreetMap for what is really near
+        from ..services import live_osm
+        try:
+            live = live_osm.nearby(lat, lng, 15, emergency=True, limit=limit)
+            results = sorted(live + results, key=lambda x: x["distance_km"])[:limit]
+        except RuntimeError:
+            pass
+    return {"helplines": {"ambulance": "108", "emergency": "112"}, "results": results}
 
 
 @router.get("/facilities/{hospital_id}")

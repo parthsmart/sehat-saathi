@@ -24,8 +24,35 @@ CITY_HI = {
     "जयपुर": "Jaipur", "इंदौर": "Indore", "भोपाल": "Bhopal", "पटना": "Patna", "नागपुर": "Nagpur",
     "नासिक": "Nashik", "कोयंबटूर": "Coimbatore", "रायपुर": "Raipur", "रांची": "Ranchi", "देहरादून": "Dehradun",
     "गोरखपुर": "Gorakhpur", "बरेली": "Bareilly", "अजमेर": "Ajmer", "जबलपुर": "Jabalpur", "मदुरै": "Madurai",
-    "lucknow": "Lucknow", "banaras": "Varanasi", "benaras": "Varanasi",
+    "प्रयागराज": "Prayagraj", "इलाहाबाद": "Prayagraj", "मेरठ": "Meerut", "अलीगढ़": "Aligarh", "अलीगढ": "Aligarh",
+    "मुरादाबाद": "Moradabad", "झांसी": "Jhansi", "झाँसी": "Jhansi", "लुधियाना": "Ludhiana", "अमृतसर": "Amritsar",
+    "जालंधर": "Jalandhar", "चंडीगढ़": "Chandigarh", "चंडीगढ": "Chandigarh", "सूरत": "Surat", "वडोदरा": "Vadodara",
+    "बड़ौदा": "Vadodara", "राजकोट": "Rajkot", "औरंगाबाद": "Aurangabad", "सोलापुर": "Solapur", "कोल्हापुर": "Kolhapur",
+    "मैसूर": "Mysuru", "मैसूरु": "Mysuru", "हुबली": "Hubballi", "मंगलुरु": "Mangaluru", "मंगलौर": "Mangaluru",
+    "विजयवाड़ा": "Vijayawada", "विशाखापत्तनम": "Visakhapatnam", "विजाग": "Visakhapatnam", "गुंटूर": "Guntur",
+    "वारंगल": "Warangal", "तिरुचिरापल्ली": "Tiruchirappalli", "त्रिची": "Tiruchirappalli", "सेलम": "Salem",
+    "कोच्चि": "Kochi", "कोचीन": "Kochi", "तिरुवनंतपुरम": "Thiruvananthapuram", "त्रिवेंद्रम": "Thiruvananthapuram",
+    "कोझिकोड": "Kozhikode", "कालीकट": "Kozhikode", "भुवनेश्वर": "Bhubaneswar", "कटक": "Cuttack",
+    "गुवाहाटी": "Guwahati", "सिलीगुड़ी": "Siliguri", "दुर्गापुर": "Durgapur", "जमशेदपुर": "Jamshedpur",
+    "धनबाद": "Dhanbad", "बिलासपुर": "Bilaspur", "ग्वालियर": "Gwalior", "उज्जैन": "Ujjain", "जोधपुर": "Jodhpur",
+    "उदयपुर": "Udaipur", "कोटा": "Kota", "बीकानेर": "Bikaner", "हरिद्वार": "Haridwar", "जम्मू": "Jammu",
+    "श्रीनगर": "Srinagar", "मुजफ्फरपुर": "Muzaffarpur", "मुज़फ़्फ़रपुर": "Muzaffarpur", "भागलपुर": "Bhagalpur",
+    # common English / older spellings
+    "lucknow": "Lucknow", "banaras": "Varanasi", "benaras": "Varanasi", "allahabad": "Prayagraj", "baroda": "Vadodara",
+    "mysore": "Mysuru", "hubli": "Hubballi", "mangalore": "Mangaluru", "vizag": "Visakhapatnam", "trichy": "Tiruchirappalli",
+    "cochin": "Kochi", "trivandrum": "Thiruvananthapuram", "calicut": "Kozhikode", "gauhati": "Guwahati",
+    "kanpur nagar": "Kanpur", "cawnpore": "Kanpur", "nasik": "Nashik", "coimbatore": "Coimbatore", "kovai": "Coimbatore",
 }
+_ASCII = re.compile(r"^[a-z0-9 .-]+$")
+
+
+def _has(kw: str, low: str) -> bool:
+    """Latin keywords match at the start of a word ("chemo" finds "chemotherapy"); short ones must be the whole
+    word ("disc" is not "discount", "acl" is not "oracle"). Devanagari keywords match as substrings."""
+    if _ASCII.match(kw):
+        tail = r"(?![a-z])" if len(kw) <= 4 else ""
+        return re.search(rf"(?<![a-z]){re.escape(kw)}{tail}", low) is not None
+    return kw in low
 
 # keyword -> procedure code. Order matters: more specific phrases first.
 PROC_KEYWORDS: list[tuple[str, str]] = [
@@ -53,7 +80,7 @@ PROC_KEYWORDS: list[tuple[str, str]] = [
     ("endoscopy", "PR-ENDO"), ("एंडोस्कोपी", "PR-ENDO"),
     ("mri", "DX-MRI"), ("एमआरआई", "DX-MRI"), ("ct scan", "DX-CT"), ("सीटी", "DX-CT"),
     ("ultrasound", "DX-USG"), ("sonography", "DX-USG"), ("अल्ट्रासाउंड", "DX-USG"),
-    ("echo", "DX-ECHO"), ("x-ray", "DX-XRAY"), ("xray", "DX-XRAY"), ("एक्स-रे", "DX-XRAY"),
+    ("echo", "DX-ECHO"), ("echocardiogra", "DX-ECHO"), ("x-ray", "DX-XRAY"), ("xray", "DX-XRAY"), ("एक्स-रे", "DX-XRAY"),
     ("blood test", "DX-CBC"), ("cbc", "DX-CBC"), ("खून की जांच", "DX-CBC"),
 ]
 
@@ -62,7 +89,8 @@ BUDGET_RE = re.compile(
     r"(k\b|thousand|हजार|हज़ार|hazar|hazaar|hajar|lakh|lac|लाख)?",
     re.IGNORECASE,
 )
-BUDGET_HINT = re.compile(r"budget|बजट|₹|rs\.?|rupee|रुपये|रुपए|हजार|हज़ार|lakh|लाख|\bk\b|hazar", re.IGNORECASE)
+BUDGET_HINT = re.compile(r"budget|बजट|₹|rs\.?|rupee|रुपये|रुपए|हजार|हज़ार|lakh|लाख|\d\s*k\b|hazar|under|within|below|"
+                         r"upto|up to|tak\b|spend|afford|kharch|तक|खर्च", re.IGNORECASE)
 
 SCHEMA = {
     "type": "object",
@@ -167,12 +195,12 @@ def _consensus(text: str, lang: str) -> tuple[dict, str, dict]:
 
 def _rules(text: str, lang: str) -> dict:
     low = text.lower()
-    code = next((c for kw, c in PROC_KEYWORDS if kw in low), None)
+    code = next((c for kw, c in PROC_KEYWORDS if _has(kw, low)), None)
     city = next((c for c in CITY_NAMES if re.search(rf"\b{c.lower()}\b", low) and c != "Gaya"), None)
     if not city and re.search(r"\bGaya\b", text):
         city = "Gaya"
     if not city:
-        city = next((v for k, v in CITY_HI.items() if k in low), None)
+        city = next((v for k, v in CITY_HI.items() if _has(k, low)), None)
 
     budget = None
     if BUDGET_HINT.search(text):

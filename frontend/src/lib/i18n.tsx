@@ -400,6 +400,19 @@ const D = {
   "pm.source": ["Official rate, HBP 2022 package {code}. Check eligibility at beneficiary.nha.gov.in.", "आधिकारिक दर, HBP 2022 पैकेज {code}। पात्रता beneficiary.nha.gov.in पर जांचें।"],
   "pm.compare": ["Our private-hospital estimate is {x}× this rate.", "हमारा निजी अस्पताल अनुमान इस दर का {x}× है।"],
   "d.selectHint": ["Select a hospital to see doctors and prices.", "डॉक्टर और दाम देखने के लिए अस्पताल चुनें।"],
+  "d.locating": ["Finding you…", "आपकी लोकेशन ढूंढ रहे हैं…"],
+  "d.locUnavailable": ["Couldn't get your location. Turn on GPS/location and try again, or pick your city.", "लोकेशन नहीं मिली। GPS/लोकेशन चालू करके दोबारा कोशिश करें, या अपना शहर चुनें।"],
+  "d.locTimeout": ["Finding your location took too long. Try again outdoors, or pick your city.", "लोकेशन ढूंढने में बहुत समय लगा। बाहर जाकर दोबारा कोशिश करें, या अपना शहर चुनें।"],
+  "d.locUnsupported": ["This device can't share location. Pick your city instead.", "यह डिवाइस लोकेशन नहीं दे सकता। अपना शहर चुनें।"],
+  "d.nearCovered": ["Showing places near you, in {city}.", "आपके पास की जगहें, {city} में।"],
+  "d.nearOutside": ["You're {km} km from {city}, our nearest covered city. Showing real places near you from OpenStreetMap.", "आप हमारे सबसे पास के शहर {city} से {km} किमी दूर हैं। आपके पास की असली जगहें OpenStreetMap से दिखा रहे हैं।"],
+  "d.liveLoading": ["Looking up hospitals and clinics around you on OpenStreetMap…", "OpenStreetMap पर आपके आसपास के अस्पताल और क्लिनिक ढूंढ रहे हैं…"],
+  "d.liveError": ["The live map lookup is busy. Showing what we have; try again in a minute.", "लाइव मैप अभी व्यस्त है। जो हमारे पास है वह दिखा रहे हैं; एक मिनट बाद दोबारा कोशिश करें।"],
+  "d.liveNote": ["Found live on OpenStreetMap near you. We don't have prices or doctor lists for this place yet: call before you go.", "आपके पास OpenStreetMap पर लाइव मिला। इस जगह के दाम या डॉक्टर सूची अभी हमारे पास नहीं है: जाने से पहले फोन करें।"],
+  "d.nearYou": ["Near you", "आपके पास"],
+  "d.directions": ["Directions", "रास्ता देखें"],
+  "src.live": ["Live · OpenStreetMap", "लाइव · OpenStreetMap"],
+  "src.liveTitle": ["Looked up just now around your location", "अभी आपकी लोकेशन के आसपास ढूंढा गया"],
 
   // Compare
   "cmp.title": ["Compare hospitals", "अस्पतालों की तुलना करें"],
@@ -492,7 +505,7 @@ const D = {
 
   // Admin
   "ad.title": ["Admin console", "एडमिन कंसोल"],
-  "ad.sub": ["Facility data, AI providers and the cost model. All data here is synthetic.", "अस्पताल डेटा, AI प्रदाता और कॉस्ट मॉडल। यहाँ का सारा डेटा सिंथेटिक है।"],
+  "ad.sub": ["Facility data, model quality and the cost model. Facilities are real (OpenStreetMap); doctors and bills are simulated.", "अस्पताल डेटा, मॉडल की गुणवत्ता और कॉस्ट मॉडल। अस्पताल असली हैं (OpenStreetMap); डॉक्टर और बिल सिमुलेटेड हैं।"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type TKey = keyof typeof D;

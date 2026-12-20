@@ -1,0 +1,27 @@
+"""Official Jan Aushadhi MRPs are wired to the right medicines and labelled as such."""
+import re
+
+from app.data.medicines import BY_ID, CATALOGUE, JAN_AUSHADHI
+from app.services import medicines
+
+
+def test_every_price_row_is_a_known_medicine_with_matching_strength():
+    for mid, (code, product, pack, mrp) in JAN_AUSHADHI.items():
+        m = BY_ID[mid]
+        assert code > 0 and pack > 0 and mrp > 0
+        num = re.match(r"[\d.]+", m["strength"]).group(0)
+        assert num in product.replace(" ", ""), (mid, product)
+
+
+def test_generic_is_cheaper_than_brand_and_source_is_labelled():
+    for m in CATALOGUE:
+        assert m["generic_price_per_10"] < m["brand_price_per_10"], m["id"]
+        out = medicines.public(m)
+        if m["id"] in JAN_AUSHADHI:
+            assert out["generic_source"] == "jan_aushadhi" and "Jan Aushadhi MRP" in out["price_basis"]
+        else:
+            assert out["generic_source"] == "indicative" and "synthetic" in out["price_basis"]
+
+
+def test_per_10_conversion():
+    assert BY_ID["azithromycin-500"]["generic_price_per_10"] == round(39.38 / 3 * 10, 2)

@@ -1,8 +1,12 @@
 """ML cost estimator.
 
-Three gradient-boosted quantile regressors (P10 / P50 / P90) trained on synthetic patient bills.
-The P10–P90 band is the cost range; its relative width plus how much data backs the procedure
-gives the confidence indicator.
+Three gradient-boosted quantile regressors (P10 / P50 / P90) trained on simulated patient bills.
+- Train / calibration / test sets are split by hospital, so no hospital's bills appear in two sets.
+- The P10–P90 band is then calibrated with conformalised quantile regression (CQR) on the
+  calibration hospitals, so about 80% of real bills fall inside the range shown.
+- The band's relative width plus how much data backs the procedure gives the confidence indicator.
+- Permutation importance on the test set shows what drives cost; government-hospital estimates are
+  compared with the official PM-JAY package rates as an outside check.
 """
 
 from __future__ import annotations
@@ -15,7 +19,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.model_selection import train_test_split
+from sklearn.inspection import permutation_importance
+from sklearn.model_selection import GroupShuffleSplit
 from sklearn.preprocessing import OrdinalEncoder
 from sqlalchemy.orm import Session
 
@@ -28,6 +33,11 @@ NUM_FEATURES = ["city_tier", "nabh", "comorbid", "base_cost_log"]
 QUANTILES = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
 AGE_BANDS = ["0-17", "18-40", "41-60", "60+"]
 AGE_EFFECT = {"0-17": 0.95, "18-40": 1.0, "41-60": 1.08, "60+": 1.2}
+VERSION = 3
+TARGET_ROWS = 160_000
+FEATURE_LABELS = {"procedure_code": "Treatment", "proc_category": "Treatment type", "hospital_category": "Hospital type",
+                  "room": "Room category", "age_band": "Age", "city_tier": "City tier", "nabh": "NABH accreditation",
+                  "comorbid": "Other conditions (diabetes, BP)", "base_cost_log": "Reference rate"}
 
 
 def _room_effect(proc_category: str, room: str) -> float:
@@ -39,9 +49,11 @@ def _room_effect(proc_category: str, room: str) -> float:
     return 1 + share * uplift + (1 - share) * uplift * 0.3
 
 
-def generate_bills(db: Session, per_price: int = 8, seed: int = 7) -> pd.DataFrame:
+def generate_bills(db: Session, per_price: int | None = None, seed: int = 7) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     rows = []
+    if per_price is None:  # keep training time steady as more facilities are added
+        per_price = max(2, min(8, TARGET_ROWS // max(1, db.query(HospitalPrice).count())))
     q = (db.query(HospitalPrice, Hospital, Procedure, City)
          .join(Hospital, HospitalPrice.hospital_id == Hospital.id)
          .join(Procedure, HospitalPrice.procedure_code == Procedure.code)
@@ -59,7 +71,7 @@ def generate_bills(db: Session, per_price: int = 8, seed: int = 7) -> pd.DataFra
             rows.append({
                 "procedure_code": p.code, "proc_category": p.category, "hospital_category": h.category,
                 "room": room, "age_band": age, "city_tier": c.tier, "nabh": int(h.nabh),
-                "comorbid": comorbid, "base_cost_log": math.log(p.base_cost), "total": total,
+                "comorbid": comorbid, "base_cost_log": math.log(p.base_cost), "total": total, "hospital_id": h.id,
             })
     return pd.DataFrame(rows)
 
@@ -70,26 +82,34 @@ class CostModel:
     models: dict[str, HistGradientBoostingRegressor]
     support: dict[str, int]
     metrics: dict
+    cqr_offset: float = 0.0  # log-space widening (or narrowing) of the P10–P90 band from calibration
+    version: int = VERSION
 
     def _X(self, df: pd.DataFrame) -> np.ndarray:
         return np.hstack([self.encoder.transform(df[CAT_FEATURES]), df[NUM_FEATURES].to_numpy(dtype=float)])
 
     def predict(self, features: dict) -> dict[str, float]:
         X = self._X(pd.DataFrame([features]))
-        out = {k: float(np.exp(m.predict(X)[0])) for k, m in self.models.items()}
-        lo, mid, hi = sorted(out.values())  # guard against quantile crossing
-        return {"p10": lo, "p50": mid, "p90": hi}
+        lo, mid, hi = sorted(float(self.models[k].predict(X)[0]) for k in ("p10", "p50", "p90"))  # no crossing
+        return {"p10": float(np.exp(min(lo - self.cqr_offset, mid))), "p50": float(np.exp(mid)),
+                "p90": float(np.exp(max(hi + self.cqr_offset, mid)))}
 
 
 def train(db: Session) -> CostModel:
     df = generate_bills(db)
     encoder = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
     encoder.fit(df[CAT_FEATURES])
-    train_df, test_df = train_test_split(df, test_size=0.2, random_state=0)
+    # Split by hospital: 70% train, 10% calibration, 20% test
+    gss = GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=0)
+    tr_idx, rest_idx = next(gss.split(df, groups=df["hospital_id"]))
+    rest = df.iloc[rest_idx]
+    gss2 = GroupShuffleSplit(n_splits=1, test_size=2 / 3, random_state=1)
+    cal_idx, te_idx = next(gss2.split(rest, groups=rest["hospital_id"]))
+    train_df, cal_df, test_df = df.iloc[tr_idx], rest.iloc[cal_idx], rest.iloc[te_idx]
     cat_mask = [True] * len(CAT_FEATURES) + [False] * len(NUM_FEATURES)
 
     cm = CostModel(encoder=encoder, models={}, support=df["procedure_code"].value_counts().to_dict(), metrics={})
-    Xtr, Xte = cm._X(train_df), cm._X(test_df)
+    Xtr, Xcal, Xte = cm._X(train_df), cm._X(cal_df), cm._X(test_df)
     ytr = np.log(train_df["total"].to_numpy())
     for name, q in QUANTILES.items():
         m = HistGradientBoostingRegressor(loss="quantile", quantile=q, max_iter=300, learning_rate=0.08,
@@ -97,23 +117,70 @@ def train(db: Session) -> CostModel:
         m.fit(Xtr, ytr)
         cm.models[name] = m
 
+    # Conformalised quantile regression: widen/narrow the band so it covers 80% on unseen hospitals
+    ycal = np.log(cal_df["total"].to_numpy())
+    lo_c, hi_c = cm.models["p10"].predict(Xcal), cm.models["p90"].predict(Xcal)
+    scores = np.maximum(lo_c - ycal, ycal - hi_c)
+    n = len(scores)
+    cm.cqr_offset = float(np.quantile(scores, min(1.0, 0.8 * (1 + 1 / n)), method="higher"))
+
     yte = test_df["total"].to_numpy()
-    p10, p50, p90 = (np.exp(cm.models[k].predict(Xte)) for k in ("p10", "p50", "p90"))
-    # Baseline: the median training bill for the same procedure (what a simple price list would give)
-    med = train_df.groupby("procedure_code")["total"].median()
+    lyte = np.log(yte)
+    p10_raw, p50_l, p90_raw = (cm.models[k].predict(Xte) for k in ("p10", "p50", "p90"))
+    p50 = np.exp(p50_l)
+    p10c, p90c = np.exp(p10_raw - cm.cqr_offset), np.exp(p90_raw + cm.cqr_offset)
+    med = train_df.groupby("procedure_code")["total"].median()  # baseline: a simple per-treatment price list
     base = test_df["procedure_code"].map(med).fillna(train_df["total"].median()).to_numpy()
+
+    sample = test_df.sample(min(6000, len(test_df)), random_state=0)
+    imp = permutation_importance(cm.models["p50"], cm._X(sample), np.log(sample["total"].to_numpy()),
+                                 scoring="neg_mean_absolute_error", n_repeats=3, random_state=0)
+    names = CAT_FEATURES + NUM_FEATURES
+    drivers = sorted(({"feature": FEATURE_LABELS[nm], "importance": round(float(v), 4)}
+                      for nm, v in zip(names, imp.importances_mean)), key=lambda d: -d["importance"])
+
     cm.metrics = {
         "rows": int(len(df)),
+        "split": "by hospital: 70% train, 10% calibration, 20% test",
+        "test_hospitals": int(test_df["hospital_id"].nunique()),
         "median_mape": float(np.median(np.abs(p50 - yte) / yte)),
         "baseline_median_mape": float(np.median(np.abs(base - yte) / yte)),
         "mae_inr": float(np.mean(np.abs(p50 - yte))),
         "baseline_mae_inr": float(np.mean(np.abs(base - yte))),
-        "interval_coverage_p10_p90": float(np.mean((yte >= p10) & (yte <= p90))),
+        "interval_coverage_raw": float(np.mean((lyte >= p10_raw) & (lyte <= p90_raw))),
+        "interval_coverage_p10_p90": float(np.mean((yte >= p10c) & (yte <= p90c))),
+        "cqr_offset_log": round(cm.cqr_offset, 4),
+        "cost_drivers": drivers,
+        "pmjay_check": _pmjay_check(db, cm),
     }
     settings.model_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(cm, settings.model_dir / "cost_model.joblib")
     (settings.model_dir / "cost_model_metrics.json").write_text(json.dumps(cm.metrics, indent=2))
     return cm
+
+
+def _pmjay_check(db: Session, cm: CostModel) -> dict:
+    """Outside check against the official PM-JAY package (rate + implant). PM-JAY pays empanelled
+    hospitals a fixed package, so it should sit between subsidised government charges and private prices."""
+    out = {}
+    for cat in ("government", "private"):
+        ratios = []
+        for proc in db.query(Procedure).all():
+            for tier in (2, 3):
+                pk = pmjay_package(proc, tier)
+                if pk is None:
+                    continue
+                p = cm.predict({"procedure_code": proc.code, "proc_category": proc.category, "hospital_category": cat,
+                                "room": "general", "age_band": "41-60", "city_tier": tier, "nabh": 0, "comorbid": 0,
+                                "base_cost_log": math.log(proc.base_cost)})
+                ratios.append(p["p50"] / pk["total"])
+        if ratios:
+            r = np.array(ratios)
+            out[cat] = {"pairs": len(r), "median_ratio": round(float(np.median(r)), 2),
+                        "share_below_pmjay": round(float(np.mean(r < 1)), 2)}
+    if out:
+        out["consistent"] = bool(out["government"]["median_ratio"] < 1 < out["private"]["median_ratio"])
+    return out
 
 
 _model: CostModel | None = None
@@ -123,7 +190,13 @@ def get_model(db: Session) -> CostModel:
     global _model
     if _model is None:
         path = settings.model_dir / "cost_model.joblib"
-        _model = joblib.load(path) if path.exists() else train(db)
+        m = None
+        if path.exists():
+            try:
+                m = joblib.load(path)
+            except Exception:  # pickled by an older version of the code
+                m = None
+        _model = m if m is not None and getattr(m, "version", 0) == VERSION else train(db)
     return _model
 
 

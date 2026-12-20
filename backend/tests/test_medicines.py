@@ -1,6 +1,7 @@
 """Medicines: prescription parsing safety, interactions, schedule and idempotent dose logging."""
 import re
 import uuid
+from datetime import date
 
 from fastapi.testclient import TestClient
 
@@ -92,6 +93,9 @@ def test_search_and_savings():
     assert hits[0]["salt"] == "Metformin" and hits[0]["saving_per_10"] > 0 and hits[0]["price_basis"]
 
 
+TODAY = date.today().isoformat()  # medicines start today, so the schedule must be read for today
+
+
 def test_schedule_and_idempotent_dose_log():
     h = {"X-User-Id": f"test-{uuid.uuid4().hex[:8]}"}
     m = c.post("/api/medications", headers=h, json={
@@ -100,20 +104,20 @@ def test_schedule_and_idempotent_dose_log():
     assert m["times"] == ["08:00", "21:00"] and m["days_left"] == 5 and m["refill_due"]
     assert m["monthly_cost"]["saving"] > 0
 
-    day = c.get("/api/medications/today", headers=h, params={"day": "2026-12-20", "now": "2026-12-20T08:30"}).json()
+    day = c.get("/api/medications/today", headers=h, params={"day": TODAY, "now": f"{TODAY}T08:30"}).json()
     assert [d["status"] for d in day["doses"]] == ["due", "upcoming"]
 
-    body = {"scheduled_for": "2026-12-20T08:00", "status": "taken"}
+    body = {"scheduled_for": f"{TODAY}T08:00", "status": "taken"}
     for _ in range(3):  # offline retries
         r = c.post(f"/api/medications/{m['id']}/doses", headers=h, json=body)
         assert r.status_code == 200
     assert r.json()["stock"] == 9  # counted once
     assert c.post(f"/api/medications/{m['id']}/doses", headers=h,
-                  json={"scheduled_for": "2026-12-20T08:00", "status": "skipped"}).json()["stock"] == 10
+                  json={"scheduled_for": f"{TODAY}T08:00", "status": "skipped"}).json()["stock"] == 10
     assert c.post(f"/api/medications/{m['id']}/doses", headers=h,
-                  json={"scheduled_for": "2026-12-20T09:15", "status": "taken"}).status_code == 422
+                  json={"scheduled_for": f"{TODAY}T09:15", "status": "taken"}).status_code == 422
 
-    day = c.get("/api/medications/today", headers=h, params={"day": "2026-12-20", "now": "2026-12-20T23:00"}).json()
+    day = c.get("/api/medications/today", headers=h, params={"day": TODAY, "now": f"{TODAY}T23:00"}).json()
     assert [d["status"] for d in day["doses"]] == ["skipped", "missed"]
 
     other = {"X-User-Id": "someone-else"}

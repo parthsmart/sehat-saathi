@@ -17,6 +17,8 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
 | City coordinates and tiers | Public | Yes |
+| "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
+| Generic medicine prices (22 of 26 common medicines) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. Brand prices and the other 4 generics are labelled "estimate" |
 | Hospital package prices, doctor names, fees and OPD days, waiting times | Not published; modelled on PM-JAY / CGHS ranges | No: labelled "estimate" or "sample" in the app |
 | Bills the cost model trains on | Simulated from the above | No |
 
@@ -30,7 +32,7 @@ A government facility is assumed to accept PM-JAY; private empanelment is not pu
 |---|---|---|
 | AI assistant | `/assistant` | Free-text symptoms in English, Hindi or Hinglish → urgency, specialist and suggested tests. Red-flag emergency check runs first, without AI. |
 | Cost estimator | `/estimate` | P10, P50 and P90 cost for a procedure by city tier, hospital type, room, age and comorbidity. Itemised, with likely extra costs and a confidence level. |
-| Find care | `/discover` | Map and list of hospitals with specialty, treatment, distance, PM-JAY, NABH and 24×7 filters. **Doctors mode** adds fee, day available, language and experience filters. |
+| Find care | `/discover` | Map and list of hospitals with specialty, treatment, distance, PM-JAY, NABH and 24×7 filters. **Use my location** works anywhere in India: inside our cities it uses the database; elsewhere it looks up real hospitals and clinics around you live on OpenStreetMap. **Doctors mode** adds fee, day available, language and experience filters. |
 | Compare hospitals | `/compare` | Ranks hospitals by your weights for cost, distance, rating and accreditation, and explains each score. |
 | Journey planner | `/journey` | Adds up the whole treatment journey for each hospital, not just the package price: consultation, tests, procedure, medicines, follow-ups, travel, stay and attendant food. |
 | Quotation checker | `/quote` | Scan or paste a hospital quotation → included, unclear and excluded items, a realistic total, **warning signs**, and questions to ask in EN or HI. |
@@ -43,28 +45,55 @@ A government facility is assumed to accept PM-JAY; private empanelment is not pu
 ## How the AI works, and why you can trust it
 
 **1. Our own ML model sets the prices, not a chatbot.**
-Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) are trained on about 123,000 simulated bills across the 827 real facilities. On held-out data:
+Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) learn from about 230,000 simulated bills across 6,428 real facilities in 66 cities.
+- **No leakage:** bills are split by hospital (70% train, 10% calibration, 20% test). Test hospitals are never seen in training.
+- **Honest ranges:** the P10–P90 band is calibrated with conformalised quantile regression on the calibration hospitals, aiming for 80% of bills from unseen hospitals to land inside the range we show.
+- **Outside check:** the model's estimates are compared with the official PM-JAY package rates. Government estimates come out below the package and private ones above it, which is what you'd expect.
 
-| Metric | Sehat Saathi model | Simple baseline |
+Results on 1,286 unseen hospitals:
+
+| Metric | Sehat Saathi model | Simple baseline (one price per treatment) |
 |---|---|---|
-| Median error | **11.2%** | 24.1% |
-| Mean absolute error | **₹4,484** | ₹15,471 |
-| Bills inside the P10–P90 range | 79% | – |
+| Median error | **11.2%** | 18.3% |
+| Mean absolute error | **₹5,101** | ₹11,953 |
+| Bills inside the P10–P90 range | **79.5%** (target 80%) | – |
+| Government estimate ÷ PM-JAY package (median) | 0.55× | – |
+| Private estimate ÷ PM-JAY package (median) | 2.52× | – |
 
-**2. Free language models check each other.**
+Permutation importance shows what drives the cost: the treatment first, then hospital type, then city tier and age. The admin page shows these numbers live.
+
+**2. A trained symptom model picks the specialist, in English, Hindi and Hinglish.**
+`backend/app/ml/triage_model.py` is a TF-IDF (character + word n-grams) logistic-regression classifier over 18 specialties. It learns from:
+- the public [symptom_to_diagnosis](https://huggingface.co/datasets/gretelai/symptom_to_diagnosis) dataset (Apache-2.0), with each diagnosis mapped to a specialty;
+- hand-written symptom phrases in English, Hindi and Hinglish;
+- medical vocabulary lists.
+
+It runs offline and powers the assistant when no AI key is set. When the language models do answer, it cross-checks them: if their first choice is not in the model's top 3, the model's pick is added as a second opinion.
+
+| Test set (never trained on) | Right first pick | In top 3 | Keyword-matching baseline |
+|---|---|---|---|
+| Blind set: 90 EN/HI/Hinglish sentences written after the model was frozen | **85.6%** | 93.3% | 41.1% |
+| Hand-written set: 180 EN/HI/Hinglish sentences | **90.6%** | 97.2% | 51.7% |
+| Public dataset test split (212) | **96.2%** | 100% | 36.3% |
+
+Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 labelled EN/HI/Hinglish requests across all 66 city names and spellings, in `tests/test_nlu.py`.
+
+The model never decides an emergency: red-flag rules run first, and a test requires them to catch all 17 red-flag cases. `pytest` fails the build if blind-set accuracy drops below 75% (top 1) or 85% (top 3).
+
+**3. Free language models check each other.**
 Language models only read and classify text: symptoms, quotations and reports. They never set a price.
 - Two free models (Gemini and Groq) read the same text in parallel, and our rule engine is a third voter.
 - Every field is decided by vote. Anything a model "quotes" must actually appear in the text, or its vote is dropped.
 - When the votes split, a judge model (OpenRouter, then NVIDIA) may only *pick* one of the existing answers.
 - Any timeout, quota error or invalid answer counts as that model abstaining. With no keys at all, everything falls back to rules, so **the demo works offline**.
 
-**3. Safety first.**
+**4. Safety first.**
 - Emergency red flags (chest pain, stroke signs, heavy bleeding and so on) are detected by keyword rules in English, Hindi and Hinglish, before any AI runs.
 - Names, phone numbers and ID numbers are removed before any text leaves the server.
 - Report values with known normal ranges are labelled by our rules, not by AI. A value the AI invents is dropped.
 - Quotation warnings are deterministic and quote the exact line they are based on. They are reasons to ask questions, never an accusation.
 
-**4. Scanning (OCR).**
+**5. Scanning (OCR).**
 Text-based PDFs are read on the server with no AI. Photos and scanned PDFs go to Gemini's vision model, with NVIDIA as a backup for photos. The text always lands in an editable box so the user can check it.
 
 ## Quick start
@@ -77,7 +106,7 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-The first start builds the database from the OpenStreetMap snapshot (20 cities, 827 real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
+The first start builds the database from the OpenStreetMap snapshot (66 cities, 6,428 real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
 
 **AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 

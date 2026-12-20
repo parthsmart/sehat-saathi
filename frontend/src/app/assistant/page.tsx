@@ -43,7 +43,7 @@ export default function Assistant() {
         body: {
           messages: next.filter((m) => !m.error).slice(-39).map(({ role, content }) => ({ role, content })),
           lang: replyLang === "auto" ? null : replyLang,
-          ...(loc ?? { lat: 26.8467, lng: 80.9462 }), // default: Lucknow
+          ...(loc ?? {}), // only a real location: never point an emergency at the wrong city
         },
       });
       setAiOn(!res.engine.endsWith("rules"));
@@ -205,7 +205,7 @@ function AssistantMeta({ meta }: { meta: Meta }) {
           <p className="font-semibold">{t("a.nearestEm")}</p>
           <ul className="mt-1 space-y-1">
             {meta.nearest_emergency.map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
+              <li key={h.id ?? h.name} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{h.name} · {h.distance_km} km</span>
                 <a href={`tel:${h.phone || "108"}`} className="inline-flex min-h-9 items-center gap-1 font-semibold underline"><Phone size={14} aria-hidden />{h.phone || "108"}</a>
               </li>
