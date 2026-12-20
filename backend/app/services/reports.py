@@ -1,17 +1,11 @@
-"""Medical report summarisation (text in). OCR of images/PDFs is a planned extension."""
+"""Medical report summarisation (text in; scan.py turns photos/PDFs into text)."""
 
 from __future__ import annotations
 
-import json
-import logging
 import re
 
-import anthropic
-
-from ..config import DISCLAIMER_EN, settings
-from .assistant import _get_client
-
-log = logging.getLogger(__name__)
+from ..config import DISCLAIMER_EN
+from . import llm
 
 # name pattern, low, high, unit
 REF_RANGES = {
@@ -51,34 +45,49 @@ SCHEMA = {
 }
 
 
+SYSTEM = ("Summarise this medical report for a patient in plain, simple English. Explain each abnormal value in "
+          "one sentence. Copy test values exactly as written in the report. Do not diagnose or recommend treatment; "
+          "suggest questions to ask the doctor.")
+
+_NUM = re.compile(r"\d+(?:\.\d+)?")
+
+
 def summarize(text: str) -> dict:
-    if settings.use_llm:
-        out = _claude(text)
+    """Free LLM providers first (same layer as the rest of the app), checked against the report text;
+    the rules engine is the fallback and the authority on status for the tests it knows."""
+    rules = _rules(text)
+    for name in llm.extractors()[:2]:
+        out = _checked(llm.call_json(name, SYSTEM, text[:30000], SCHEMA, 2000), text, rules)
         if out:
-            return {**out, "engine": "claude", "disclaimer": DISCLAIMER_EN}
-    return {**_rules(text), "engine": "rules", "disclaimer": DISCLAIMER_EN}
+            return {**out, "engine": name, "disclaimer": DISCLAIMER_EN}
+    return {**rules, "engine": "rules", "disclaimer": DISCLAIMER_EN}
 
 
-def _claude(text: str) -> dict | None:
-    try:
-        r = _get_client().beta.messages.create(
-            model=settings.llm_model, max_tokens=6000,
-            system=("Summarise this medical report for a patient in plain, simple English. Explain each abnormal "
-                    "value in one sentence. Do not diagnose or recommend treatment; suggest questions to ask the doctor."),
-            messages=[{"role": "user", "content": text[:30000]}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-        )
-    except (anthropic.APIStatusError, anthropic.APIConnectionError, TypeError) as e:
-        log.warning("Report summary via Claude failed (%s); using rules", type(e).__name__)
+def _checked(out: dict | None, text: str, rules: dict) -> dict | None:
+    """Reject malformed replies; drop findings whose numbers are not in the report; let the rules
+    engine decide normal/low/high for tests it has reference ranges for."""
+    if not isinstance(out, dict) or not isinstance(out.get("summary"), str) or not isinstance(out.get("findings"), list):
         return None
-    if r.stop_reason in ("refusal", "max_tokens"):
-        return None
-    t = next((b.text for b in r.content if b.type == "text"), None)
-    try:
-        return json.loads(t) if t else None
-    except json.JSONDecodeError:
-        return None
+    source = set(_NUM.findall(text.replace(",", "")))
+    known = {f["test"]: f["status"] for f in rules["findings"]}
+    findings = []
+    for f in out["findings"]:
+        if not isinstance(f, dict) or not all(isinstance(f.get(k), str) for k in ("test", "value", "plain_meaning")):
+            continue
+        nums = _NUM.findall(f["value"].replace(",", ""))
+        if nums and not all(n in source for n in nums):
+            continue  # value not found in the report: likely hallucinated
+        status = f.get("status") if f.get("status") in ("normal", "low", "high", "unclear") else "unclear"
+        for name, (pat, *_r) in REF_RANGES.items():
+            if name in known and re.search(pat, f["test"], re.I):
+                status = known[name]
+                break
+        findings.append({"test": f["test"], "value": f["value"], "status": status, "plain_meaning": f["plain_meaning"]})
+    if not findings and rules["findings"]:
+        findings = rules["findings"]
+    qs = [q for q in out.get("questions_for_doctor") or [] if isinstance(q, str)][:6] or rules["questions_for_doctor"]
+    spec = out.get("suggested_specialty") if isinstance(out.get("suggested_specialty"), str) else rules["suggested_specialty"]
+    return {"summary": out["summary"], "findings": findings, "questions_for_doctor": qs, "suggested_specialty": spec}
 
 
 def _rules(text: str) -> dict:
