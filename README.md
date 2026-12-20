@@ -14,7 +14,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 
 | Data | Source | Real? |
 |---|---|---|
-| Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
+| Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass and the [HOT India extract](https://data.humdata.org/dataset/hotosm_ind_health_facilities) dated 2026-10-09 for 32 cities, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
 | PM-JAY empanelment | [Kerala SHA public hospitals](https://sha.kerala.gov.in/?page_id=479&lang=en), accessed 2026-12-21, raw page in `backend/app/data/kerala-2026-12-21.html.txt` | 27 unmatched. Addresses lack coordinates. Existing acceptance filters are estimates only. |
 | CGHS | [CGHS circular, 3 October 2025, p. 161](https://cdnbbsr.s3waas.gov.in/s35679fb79d04e9ed91e292858c54df4e8/uploads/2026/05/202605131840017647.pdf#page=161) | 16 city-specific ECG and treadmill test references, semi-private entitlement, not cash quotes |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
@@ -22,6 +22,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | Triage v3 | 57 authored training phrases and 54 new held-out prompts | Synthetic language examples, no clinical validation |
 | Request parsing and assistant | 50 authored requests, 12 additional bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 89/100 to 90/100. |
 | Cost model v4 | 236,766 simulated bills, compared with PM-JAY and CGHS tariffs | Estimates only. Official tariffs are external comparisons. |
+| 36 additional city centres | [GeoNames](https://download.geonames.org/export/dump/cities15000.zip), CC BY 4.0, accessed 2026-12-21. Individual links and HRA tiers in `reference.py` | Approximate centres. Bhubaneswar and Cuttack share 17 OSM IDs in their 15 km searches. |
 | City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
 | Generic medicine prices (146 of 150 medicines and strengths) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. For the 124 additions the illustrative brand comparison is twice the generic price. Brand prices and the other 4 generics are labelled "estimate" |
@@ -116,7 +117,7 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-The first start builds the database from the OpenStreetMap snapshot (68 cities, 6,625 selected real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
+The first start builds the database from the OpenStreetMap snapshot (104 cities, 9,655 selected OSM records (9,638 distinct OSM IDs)) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
 
 **AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 
