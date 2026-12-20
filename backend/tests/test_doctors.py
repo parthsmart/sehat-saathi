@@ -14,6 +14,7 @@ def get(**params):
 
 def test_fee_filter_and_default_sort():
     d = get(city="Lucknow", max_fee=500)
+    assert all(x["source"] == "sample" and x["name"].startswith("Sample clinician ") for x in d["results"])
     fees = [x["consultation_fee"] for x in d["results"]]
     assert fees and max(fees) <= 500 and fees == sorted(fees)
 

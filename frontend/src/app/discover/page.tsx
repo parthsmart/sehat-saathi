@@ -276,16 +276,22 @@ export default function Discover() {
           {err && <ErrorState onRetry={mode === "doc" ? loadDocs : load} />}
           {mode === "doc" ? (
             <>
-              {faculty.filter(d => d.city === city && (!f.specialty || f.specialty === d.specialty)).map(d => (
-                <section key={d.url} className="card p-4">
-                  <h3 className="font-semibold">{d.name} · {d.specialty}</h3>
-                  <p>{d.institution}, {d.city}</p>
-                  <a href={d.url} target="_blank" rel="noreferrer" className="text-sm underline">
-                    {lang === "hi" ? "आधिकारिक संकाय सूची" : "Official faculty listing"} · {d.as_of}
-                  </a>
-                  <p className="hint">{lang === "hi" ? "ओपीडी का समय और शुल्क अस्पताल से पूछें।" : "Confirm OPD hours and fees with the hospital. Search filters below apply to samples."}</p>
+              {faculty.some(d => d.city === city && (!f.specialty || f.specialty === d.specialty)) && (
+                <section className="card p-4">
+                  <h3 className="font-semibold">{lang === "hi" ? "आधिकारिक संकाय सूची" : "Official faculty listings"}</h3>
+                  <ul className="divide-y divide-line">
+                    {faculty.filter(d => d.city === city && (!f.specialty || f.specialty === d.specialty)).map(d => (
+                      <li key={d.url + d.name} className="py-2">
+                        <strong>{d.name}</strong> · {d.specialty} · {d.institution}, {d.city} · {" "}
+                        <a href={d.url} target="_blank" rel="noreferrer" className="text-sm underline">
+                          {lang === "hi" ? "स्रोत" : "Source"} ({d.as_of})
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="hint">{lang === "hi" ? "ओपीडी का समय और शुल्क अस्पताल से पूछें।" : "Confirm OPD hours and fees with the hospital. Fee and schedule filters apply to sample profiles."}</p>
                 </section>
-              ))}
+              )}
               <section className="card p-0" aria-label={t("d.modeDoc")}>
                 <DoctorList items={docs?.results ?? null} onHospital={(id) => open({ id })} highlightDay={df.day} />
               </section>

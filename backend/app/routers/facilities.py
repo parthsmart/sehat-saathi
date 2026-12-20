@@ -132,7 +132,8 @@ def facility_detail(hospital_id: int, db: Session = Depends(get_db)):
     if not h:
         raise HTTPException(404, "Not found")
     data = hospital_dict(h)
-    data["doctors"] = [{"id": d.id, "name": d.name, "specialty": d.specialty, "experience_years": d.experience_years,
+    data["doctors"] = [{"id": d.id, "name": f"Sample clinician {d.id}", "source": "sample",
+                        "specialty": d.specialty, "experience_years": d.experience_years,
                         "consultation_fee": d.consultation_fee, "languages": d.languages,
                         "available_days": d.available_days} for d in h.doctors]
     data["prices"] = sorted([{"code": p.procedure_code, "name": p.procedure.name, "price": p.price} for p in h.prices],
@@ -181,7 +182,8 @@ def doctors(
         dist = haversine_km(lat, lng, h.lat, h.lng) if lat is not None else None
         if dist is not None and dist > max_distance_km:
             continue
-        out.append({"id": d.id, "name": d.name, "specialty": d.specialty, "experience_years": d.experience_years,
+        out.append({"id": d.id, "name": f"Sample clinician {d.id}", "source": "sample",
+                        "specialty": d.specialty, "experience_years": d.experience_years,
                     "consultation_fee": d.consultation_fee, "languages": d.languages, "available_days": d.available_days,
                     "hospital": {"id": h.id, "name": h.name, "city": h.city.name, "category": h.category,
                                  "phone": h.phone, "accepts_pmjay": h.accepts_pmjay, "lat": h.lat, "lng": h.lng},

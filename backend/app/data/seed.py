@@ -322,7 +322,9 @@ def _add_doctors(db: Session, rng, h: Hospital, state: str) -> None:
             exp = rng.randint(3, 30)
             base_fee = {"government": 20, "trust": 300, "private": 600, "corporate": 1000}[h.category]
             db.add(Doctor(
-                name=f"Dr. {rng.choice(DOCTOR_FIRST)} {rng.choice(DOCTOR_LAST)}", specialty=sp,
+                # Two draws keep seeded fees and prices reproducible without inventing identities.
+                name=f"Sample clinician {rng.randrange(len(DOCTOR_FIRST))}-{rng.randrange(len(DOCTOR_LAST))}",
+                specialty=sp,
                 hospital_id=h.id, experience_years=exp,
                 consultation_fee=int(round(base_fee * (1 + exp / 40) / 50) * 50) or 20,
                 languages=LANGS_BY_STATE.get(state, ["English", "Hindi"]),
