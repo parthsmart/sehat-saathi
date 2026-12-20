@@ -103,17 +103,57 @@ def facility_detail(hospital_id: int, db: Session = Depends(get_db)):
     return data
 
 
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
 @router.get("/doctors")
-def doctors(city: str | None = None, specialty: str | None = None, max_fee: int | None = None,
-            limit: int = 50, db: Session = Depends(get_db)):
-    q = db.query(Doctor).join(Hospital).join(City)
+def doctors(
+    lat: float | None = None, lng: float | None = None, city: str | None = None, max_distance_km: float = 50,
+    specialty: str | None = None, max_fee: int | None = None, min_experience: int = 0,
+    day: str | None = Query(None, pattern="^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$"),
+    language: str | None = None, pmjay: bool = False,
+    sort: str = Query("fee", pattern="^(fee|experience|distance)$"), limit: int = 100,
+    db: Session = Depends(get_db),
+):
+    """Doctors near a point, filtered by fee, day of the week they see patients, language and experience.
+    Free government OPDs show a token fee (about Rs 20), so "under Rs 100" finds them."""
+    q = db.query(Doctor).join(Hospital).options(selectinload(Doctor.hospital).selectinload(Hospital.city))
     if city:
-        q = q.filter(City.name.ilike(city))
+        c = db.query(City).filter(City.name.ilike(city)).first()
+        if not c:
+            raise HTTPException(404, "City not found")
+        q = q.filter(Hospital.city_id == c.id)
+        if lat is None:
+            lat, lng = c.lat, c.lng
     if specialty:
         q = q.filter(Doctor.specialty == specialty)
-    if max_fee:
+    if max_fee is not None:
         q = q.filter(Doctor.consultation_fee <= max_fee)
-    q = q.order_by(Doctor.consultation_fee, Doctor.experience_years.desc()).limit(limit)
-    return [{"id": d.id, "name": d.name, "specialty": d.specialty, "experience_years": d.experience_years,
-             "consultation_fee": d.consultation_fee, "languages": d.languages, "available_days": d.available_days,
-             "hospital": {"id": d.hospital.id, "name": d.hospital.name, "city": d.hospital.city.name}} for d in q]
+    if min_experience:
+        q = q.filter(Doctor.experience_years >= min_experience)
+    if pmjay:
+        q = q.filter(Hospital.accepts_pmjay.is_(True))
+
+    out = []
+    for d in q.all():
+        if day and day not in d.available_days:
+            continue
+        if language and language not in d.languages:
+            continue
+        h = d.hospital
+        dist = haversine_km(lat, lng, h.lat, h.lng) if lat is not None else None
+        if dist is not None and dist > max_distance_km:
+            continue
+        out.append({"id": d.id, "name": d.name, "specialty": d.specialty, "experience_years": d.experience_years,
+                    "consultation_fee": d.consultation_fee, "languages": d.languages, "available_days": d.available_days,
+                    "hospital": {"id": h.id, "name": h.name, "city": h.city.name, "category": h.category,
+                                 "phone": h.phone, "accepts_pmjay": h.accepts_pmjay, "lat": h.lat, "lng": h.lng},
+                    "distance_km": round(dist, 2) if dist is not None else None})
+
+    far = 10**9
+    key = {"fee": lambda x: (x["consultation_fee"], -x["experience_years"]),
+           "experience": lambda x: (-x["experience_years"], x["consultation_fee"]),
+           "distance": lambda x: (x["distance_km"] if x["distance_km"] is not None else far, x["consultation_fee"])}[sort]
+    out.sort(key=key)
+    langs = sorted({l for d in out for l in d["languages"]})
+    return {"count": len(out), "languages": langs, "results": out[:limit]}

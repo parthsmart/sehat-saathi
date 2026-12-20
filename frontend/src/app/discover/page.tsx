@@ -7,6 +7,7 @@ import { api, Facility, inr } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { EmptyState, ErrorState, Range, Sheet, Skeleton } from "@/components/ui";
+import { DoctorList, todayKey, WEEK, type DoctorHit } from "@/components/DoctorList";
 
 const FacilityMap = dynamic(() => import("@/components/FacilityMap"), { ssr: false, loading: () => <div className="skeleton h-[420px] rounded-2xl" /> });
 
@@ -32,12 +33,18 @@ export default function Discover() {
   const [selected, setSelected] = useState<Detail | null>(null);
   const [sheet, setSheet] = useState(false);
   const [view, setView] = useState<"list" | "map">("list");
+  const [mode, setMode] = useState<"hosp" | "doc">("hosp");
+  const FEE_ANY = 2000;
+  const [df, setDf] = useState({ max_fee: FEE_ANY, day: "", language: "", min_experience: 0, pmjay: false, sort: "fee" });
+  const [docs, setDocs] = useState<{ count: number; languages: string[]; results: DoctorHit[] } | null>(null);
+  const docReq = useRef(0);
   const reqId = useRef(0);
   const detailRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     setF((x) => ({ ...x, specialty: p.get("specialty") ?? "", emergency: p.get("emergency") === "1" }));
+    if (p.get("mode") === "doctors") setMode("doc");
     if (p.get("emergency") === "1") locate();
   }, []);
 
@@ -63,20 +70,95 @@ export default function Discover() {
   }
   useEffect(load, [center, f]);
 
+  function loadDocs() {
+    if (!center || mode !== "doc") return;
+    const id = ++docReq.current;
+    const qs = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), max_distance_km: String(f.max_distance_km), sort: df.sort });
+    if (f.specialty) qs.set("specialty", f.specialty);
+    if (df.max_fee < FEE_ANY) qs.set("max_fee", String(df.max_fee));
+    if (df.day) qs.set("day", df.day);
+    if (df.language) qs.set("language", df.language);
+    if (df.min_experience) qs.set("min_experience", String(df.min_experience));
+    if (df.pmjay) qs.set("pmjay", "true");
+    setErr(false);
+    api<{ count: number; languages: string[]; results: DoctorHit[] }>(`/api/doctors?${qs}`)
+      .then((r) => { if (id === docReq.current) setDocs(r); })
+      .catch(() => { if (id === docReq.current) { setDocs({ count: 0, languages: [], results: [] }); setErr(true); } });
+  }
+  useEffect(loadDocs, [center, mode, f.specialty, f.max_distance_km, df]);
+  const setD = (k: string, v: unknown) => setDf((x) => ({ ...x, [k]: v }));
+  function switchMode(m: "hosp" | "doc") {
+    setMode(m);
+    const u = new URL(window.location.href);
+    if (m === "doc") u.searchParams.set("mode", "doctors"); else u.searchParams.delete("mode");
+    window.history.replaceState(null, "", u);
+  }
+
   function locate() {
     setLocErr(false);
     navigator.geolocation?.getCurrentPosition((p) => setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }), () => setLocErr(true));
   }
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
-  const open = (fac: Facility) => api<Detail>(`/api/facilities/${fac.id}`).then((d) => {
+  const open = (fac: { id: number }) => api<Detail>(`/api/facilities/${fac.id}`).then((d) => {
     setSelected(d);
     requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }).catch(() => setErr(true));
 
-  const activeCount = [f.specialty, f.facility_type, f.procedure, f.emergency, f.pmjay, f.nabh].filter(Boolean).length;
+  const activeCount = mode === "doc"
+    ? [f.specialty, df.max_fee < FEE_ANY, df.day, df.language, df.min_experience, df.pmjay].filter(Boolean).length
+    : [f.specialty, f.facility_type, f.procedure, f.emergency, f.pmjay, f.nabh].filter(Boolean).length;
+  const today = todayKey();
+  const shownCount = mode === "doc" ? docs?.count ?? 0 : results?.length ?? 0;
+
+  const docFilters = (
+    <>
+      <div>
+        <p className="label" aria-hidden>{df.max_fee < FEE_ANY ? t("d.maxFee", { x: inr(df.max_fee) }) : t("d.feeAny")}</p>
+        <Range min={100} max={FEE_ANY} step={100} value={df.max_fee} onChange={(v) => setD("max_fee", v)}
+          label={t("d.fee")} valueText={df.max_fee < FEE_ANY ? inr(df.max_fee) : t("d.any")} />
+      </div>
+      <div className="grid gap-4">
+        <div>
+          <label className="label" htmlFor="d-day">{t("d.day")}</label>
+          <select id="d-day" className="input mt-1.5" value={df.day} onChange={(e) => setD("day", e.target.value)}>
+            <option value="">{t("d.anyDay")}</option>
+            <option value={today}>{t("d.today", { d: t(`d.dayShort.${today}` as TKey) })}</option>
+            {WEEK.filter((w) => w !== today).map((w) => <option key={w} value={w}>{t(`d.dayShort.${w}` as TKey)}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="d-exp">{t("d.exp")}</label>
+          <select id="d-exp" className="input mt-1.5" value={df.min_experience} onChange={(e) => setD("min_experience", Number(e.target.value))}>
+            <option value={0}>{t("d.any")}</option>
+            {[5, 10, 20].map((n) => <option key={n} value={n}>{t("d.expN", { n })}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="d-lang">{t("d.lang")}</label>
+          <select id="d-lang" className="input mt-1.5" value={df.language} onChange={(e) => setD("language", e.target.value)}>
+            <option value="">{t("d.any")}</option>
+            {Array.from(new Set([...(docs?.languages ?? []), ...(df.language ? [df.language] : [])])).map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="d-dsort">{t("d.sort")}</label>
+          <select id="d-dsort" className="input mt-1.5" value={df.sort} onChange={(e) => setD("sort", e.target.value)}>
+            <option value="fee">{t("d.sortFee")}</option><option value="experience">{t("d.sortExp")}</option><option value="distance">{t("d.sortDistance")}</option>
+          </select>
+        </div>
+      </div>
+      <label className="flex min-h-11 items-center gap-3 text-[14px] text-body">
+        <input type="checkbox" checked={df.pmjay} onChange={(e) => setD("pmjay", e.target.checked)} />{t("d.pmjayHosp")}
+      </label>
+    </>
+  );
 
   const filters = (
     <div className="space-y-4">
+      <div role="group" aria-label={t("d.mode")} className="seg grid-cols-2">
+        <button type="button" className="seg-btn" aria-pressed={mode === "hosp"} onClick={() => switchMode("hosp")}>{t("d.modeHosp")}</button>
+        <button type="button" className="seg-btn" aria-pressed={mode === "doc"} onClick={() => switchMode("doc")}>{t("d.modeDoc")}</button>
+      </div>
       <div>
         <label className="label" htmlFor="d-city">{t("d.city")}</label>
         <select id="d-city" className="input mt-1.5" value={city} onChange={(e) => { setCity(e.target.value); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
@@ -92,6 +174,7 @@ export default function Discover() {
           {SPECIALTIES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>
+      {mode === "doc" ? docFilters : <>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="d-type">{t("d.type")}</label>
@@ -113,17 +196,18 @@ export default function Discover() {
           {procs.map((p) => <option key={p.code} value={p.code}>{pick(lang, p.name, p.name_hi)}</option>)}
         </select>
       </div>
+      </>}
       <div>
         <p className="label" aria-hidden>{t("d.within", { n: f.max_distance_km })}</p>
         <Range min={2} max={60} value={f.max_distance_km} onChange={(v) => set("max_distance_km", v)} label={t("d.within", { n: f.max_distance_km })} valueText={`${f.max_distance_km} km`} />
       </div>
-      <fieldset className="space-y-1">
+      {mode === "hosp" && <fieldset className="space-y-1">
         {([["emergency", "d.em"], ["pmjay", "d.pmjay"], ["nabh", "d.nabh"]] as const).map(([k, label]) => (
           <label key={k} className="flex min-h-11 items-center gap-3 text-[14px] text-body">
             <input type="checkbox" checked={f[k]} onChange={(e) => set(k, e.target.checked)} />{t(label)}
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
     </div>
   );
 
@@ -132,16 +216,16 @@ export default function Discover() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="page-title">{t("d.title")}</h1>
-          {results && <p className="page-sub mt-1.5" aria-live="polite">{t("d.results", { n: results.length })} · {city}</p>}
+          {(mode === "doc" ? docs : results) && <p className="page-sub mt-1.5" aria-live="polite">{mode === "doc" ? t("d.docResults", { n: shownCount }) : t("d.results", { n: shownCount })} · {city}</p>}
         </div>
         <div className="flex gap-2 lg:hidden">
           <button type="button" className="btn-ghost" onClick={() => setSheet(true)}>
             <SlidersHorizontal size={17} aria-hidden />{t("d.filters")}{activeCount > 0 && <span className="num rounded-full bg-brand-700 px-1.5 text-[11px] text-white">{activeCount}</span>}
           </button>
-          <div role="group" aria-label={t("d.map")} className="seg grid-cols-2">
+          {mode === "hosp" && <div role="group" aria-label={t("d.map")} className="seg grid-cols-2">
             <button type="button" className="seg-btn px-3" aria-pressed={view === "list"} onClick={() => setView("list")}>{t("d.list")}</button>
             <button type="button" className="seg-btn px-3" aria-pressed={view === "map"} onClick={() => setView("map")}>{t("d.map")}</button>
-          </div>
+          </div>}
         </div>
       </header>
 
@@ -157,7 +241,15 @@ export default function Discover() {
         <aside className="card hidden h-fit lg:block" aria-label={t("d.filters")}>{filters}</aside>
 
         <div className="min-w-0 space-y-4">
-          {err && <ErrorState onRetry={load} />}
+          {err && <ErrorState onRetry={mode === "doc" ? loadDocs : load} />}
+          {mode === "doc" ? (
+            <>
+              <section className="card p-0" aria-label={t("d.modeDoc")}>
+                <DoctorList items={docs?.results ?? null} onHospital={(id) => open({ id })} highlightDay={df.day} />
+              </section>
+              <p className="hint">{t("d.docNote")}</p>
+            </>
+          ) : <>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className={`${view === "map" ? "" : "hidden"} lg:block xl:order-2`}>
               {center && <div className="relative z-0 overflow-hidden rounded-2xl border border-line"><FacilityMap center={center} facilities={results ?? []} onSelect={open} /></div>}
@@ -193,6 +285,7 @@ export default function Discover() {
             </section>
           </div>
           <p className="hint">{t("d.ratingNote")}</p>
+          </>}
 
           {selected ? (
             <section ref={detailRef} className="card scroll-mt-20" aria-labelledby="fac-h">
@@ -233,13 +326,13 @@ export default function Discover() {
                 </div>
               </div>
             </section>
-          ) : results && results.length > 0 && <p className="text-[14px] text-sub">{t("d.selectHint")}</p>}
+          ) : mode === "hosp" && results && results.length > 0 && <p className="text-[14px] text-sub">{t("d.selectHint")}</p>}
         </div>
       </div>
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title={t("d.filters")}>
         {filters}
-        <button className="btn mt-5 w-full" onClick={() => setSheet(false)}>{t("d.results", { n: results?.length ?? 0 })}</button>
+        <button className="btn mt-5 w-full" onClick={() => setSheet(false)}>{mode === "doc" ? t("d.docResults", { n: shownCount }) : t("d.results", { n: shownCount })}</button>
       </Sheet>
     </div>
   );
