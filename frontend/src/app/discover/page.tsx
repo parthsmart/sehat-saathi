@@ -7,6 +7,7 @@ import { api, Facility, inr } from "@/lib/api";
 import { useCities, useGeo, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { EmptyState, ErrorState, Range, Sheet, Skeleton } from "@/components/ui";
+import faculty from "./faculty.json";
 import { DoctorList, todayKey, WEEK, type DoctorHit } from "@/components/DoctorList";
 import { osmUrl, Rating, SourceChip, type Sourced } from "@/components/SourceChip";
 
@@ -275,6 +276,16 @@ export default function Discover() {
           {err && <ErrorState onRetry={mode === "doc" ? loadDocs : load} />}
           {mode === "doc" ? (
             <>
+              {faculty.filter(d => d.city === city && (!f.specialty || f.specialty === d.specialty)).map(d => (
+                <section key={d.url} className="card p-4">
+                  <h3 className="font-semibold">{d.name} · {d.specialty}</h3>
+                  <p>{d.institution}, {d.city}</p>
+                  <a href={d.url} target="_blank" rel="noreferrer" className="text-sm underline">
+                    {lang === "hi" ? "आधिकारिक संकाय सूची" : "Official faculty listing"} · {d.as_of}
+                  </a>
+                  <p className="hint">{lang === "hi" ? "ओपीडी का समय और शुल्क अस्पताल से पूछें।" : "Confirm OPD hours and fees with the hospital. Search filters below apply to samples."}</p>
+                </section>
+              ))}
               <section className="card p-0" aria-label={t("d.modeDoc")}>
                 <DoctorList items={docs?.results ?? null} onHospital={(id) => open({ id })} highlightDay={df.day} />
               </section>

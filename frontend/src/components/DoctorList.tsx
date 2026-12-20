@@ -26,7 +26,7 @@ export function DoctorList({ items, onHospital, highlightDay }: {
         <li key={d.id} className="px-4 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-semibold text-ink">{d.name}</p>
+              <p className="font-semibold text-ink">{d.name} <span className="chip-gray">Sample</span></p>
               <p className="text-[13px] text-sub">{d.specialty} · {t("d.yrs", { n: d.experience_years })}</p>
             </div>
             <p className="shrink-0 text-right">
