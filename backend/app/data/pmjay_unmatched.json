@@ -59,11 +59,6 @@
       "district": "Thiruvananthapuram"
     },
     {
-      "name": "General Hospital Thiruvananthapuram",
-      "address": "Red Cross Road, Near, Palayam – Airport Rd, Vanchiyoor, Thiruvananthapuram, Kerala 695035",
-      "district": "Thiruvananthapuram"
-    },
-    {
       "name": "Govt Medical College Hospital TVM",
       "address": "Government Medical College Hospital Thiruvananthapuram",
       "district": "Thiruvananthapuram"
@@ -131,11 +126,6 @@
     {
       "name": "Trivandrum Divisional Railway Hospital",
       "address": "Divisional Railway Hospital, Kavaradi Rd, Pettah, Thiruvananthapuram, Kerala 695024",
-      "district": "Thiruvananthapuram"
-    },
-    {
-      "name": "Women And Children Hospital",
-      "address": "W&C Hospital, Thycaud, Thiruvananthapuram PIN 695014",
       "district": "Thiruvananthapuram"
     }
   ]

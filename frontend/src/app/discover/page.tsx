@@ -357,6 +357,11 @@ export default function Discover() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
                 <SourceChip f={selected} />
+                  {selected.pmjay_empanelled && (
+                    <a className="chip underline" target="_blank" rel="noreferrer" href={selected.pmjay_source}>
+                      PM-JAY empanelled (official list, {selected.pmjay_as_of})
+                    </a>
+                  )}
                 <Rating value={selected.rating} />
                 {!!selected.beds && <span className="chip-gray">{t("src.beds", { n: selected.beds })}</span>}
               </div>
