@@ -231,6 +231,41 @@ def public_rows(split: str) -> list[dict]:
     return rows
 
 
+# Additional authored examples for lower-recall specialties on the development set.
+EXTRA = {
+    "ENT": {
+        "en": ["loss of hearing on the left", "persistent hoarse voice", "earwax blocking hearing", "sinus congestion"],
+        "hi": ["सुनाई कम देता है", "आवाज बैठी हुई है", "कान से पानी निकलता है", "गले के टॉन्सिल सूजे हैं"],
+        "hinglish": ["sunai kam deta hai", "gala baith gaya", "kaan beh raha hai", "naak ki haddi tedhi"],
+    },
+    "Endocrinology": {
+        "en": ["underactive thyroid gland", "diabetes control review", "raised HbA1c"],
+        "hi": ["थायराइड हार्मोन कम है", "मधुमेह नियंत्रण में नहीं", "इंसुलिन की जांच"],
+        "hinglish": ["sugar control nahi ho rahi", "thyroid gland ki dikkat", "diabetes ka followup"],
+    },
+    "General Surgery": {
+        "en": ["groin hernia repair", "anal fissure problem", "gallstone operation"],
+        "hi": ["पित्त की थैली का ऑपरेशन", "बवासीर के मस्से", "नाभि का हर्निया"],
+        "hinglish": ["bawaseer ke masse", "nabhi ka hernia", "gall bladder operation"],
+    },
+    "Neurology": {
+        "en": ["recurring seizures", "migraine with aura", "involuntary shaking of limbs"],
+        "hi": ["मिर्गी के दौरे आते हैं", "हाथ पैर कांपते हैं", "नसों में झनझनाहट"],
+        "hinglish": ["mirgi ka daura", "haath pair kaanpte hain", "baar baar migraine"],
+    },
+    "Obstetrics & Gynecology": {
+        "en": ["irregular menstrual cycle", "antenatal visit", "painful menstruation"],
+        "hi": ["गर्भावस्था की जांच", "अनियमित मासिक धर्म", "सफेद पानी की समस्या"],
+        "hinglish": ["mahina time par nahi aata", "pregnancy checkup", "periods irregular hain"],
+    },
+    "Ophthalmology": {
+        "en": ["eyesight getting weaker", "cataract review", "double vision"],
+        "hi": ["दृष्टि कमजोर हो रही है", "आंख से पानी बहता है", "मोतियाबिंद की जाँच"],
+        "hinglish": ["nazar kamzor ho gayi", "aankh se paani nikalta", "chashme ka number badha"],
+    },
+}
+
+
 def seed_rows(frames_per_phrase: int = 4, seed: int = 11) -> list[dict]:
     rng = random.Random(seed)
     rows = []
@@ -243,7 +278,9 @@ def seed_rows(frames_per_phrase: int = 4, seed: int = 11) -> list[dict]:
 
 
 def training_rows() -> list[dict]:
-    return public_rows("train") + seed_rows() + vocab_rows()
+    additions = [dict(text=text, specialty=spec, lang=lang, source="handwritten")
+                 for spec, groups in EXTRA.items() for lang, texts in groups.items() for text in texts]
+    return public_rows("train") + seed_rows() + vocab_rows() + additions
 
 
 def test_rows(name: str = "triage_test.jsonl") -> list[dict]:

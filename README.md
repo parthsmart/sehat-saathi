@@ -19,6 +19,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | CGHS | [CGHS circular, 3 October 2025, p. 161](https://cdnbbsr.s3waas.gov.in/s35679fb79d04e9ed91e292858c54df4e8/uploads/2026/05/202605131840017647.pdf#page=161) | 16 city-specific ECG and treadmill test references, semi-private entitlement, not cash quotes |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
 | Faculty directory | [SGPGIMS Cardiology](https://www.sgpgims.org.in/Departments/Cardiology/Cardiology_index.html), checked 2026-12-21 | One official listing shown separately from sample searches. No inferred fee or schedule. |
+| Triage v3 | 57 authored training phrases and 54 new held-out prompts | Synthetic language examples, no clinical validation |
 | City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
 | Generic medicine prices (146 of 150 medicines and strengths) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. For the 124 additions the illustrative brand comparison is twice the generic price. Brand prices and the other 4 generics are labelled "estimate" |
@@ -76,7 +77,8 @@ It runs offline and powers the assistant when no AI key is set. When the languag
 | Test set (never trained on) | Right first pick | In top 3 | Keyword-matching baseline |
 |---|---|---|---|
 | Blind set: 90 EN/HI/Hinglish sentences written after the model was frozen | **85.6%** | 93.3% | 41.1% |
-| Hand-written set: 180 EN/HI/Hinglish sentences | **90.6%** | 97.2% | 51.7% |
+| New 54-row multilingual holdout, written before the 57 additional examples | **96.3%** | 98.1% | 72.2% |
+| Hand-written set: 180 EN/HI/Hinglish sentences | **91.1%** | 97.2% | 51.7% |
 | Public dataset test split (212) | **96.2%** | 100% | 36.3% |
 
 Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 labelled EN/HI/Hinglish requests across all 66 city names and spellings, in `tests/test_nlu.py`.
