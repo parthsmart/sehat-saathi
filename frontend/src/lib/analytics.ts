@@ -14,6 +14,8 @@ let ready = false;
 
 export function initAnalytics() {
   if (ready || typeof window === "undefined") return;
+  // Local dev runs stay out of PostHog unless asked for, to save the event quota.
+  if (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_POSTHOG_IN_DEV !== "1") return;
   if (!TOKEN || !HOST) {
     if (process.env.NODE_ENV === "development") {
       const v = !TOKEN ? "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN" : "NEXT_PUBLIC_POSTHOG_HOST";
@@ -25,6 +27,14 @@ export function initAnalytics() {
     api_host: HOST,
     defaults: "2026-08-30",
     autocapture: false,
+    // Keep ingestion small: only our five step events, no automatic pageviews, flags or heatmaps.
+    capture_pageview: false,
+    capture_pageleave: false,
+    advanced_disable_flags: true,
+    capture_heatmaps: false,
+    capture_performance: false,
+    capture_exceptions: false,
+    disable_web_experiments: true,
     disable_session_recording: true,
     capture_dead_clicks: false,
     disable_surveys: true,
