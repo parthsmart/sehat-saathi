@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, selectinload
 
+from ..data.empanelment import VERIFIED
 from ..db import get_db
 from ..models import City, Doctor, Hospital, HospitalPrice, Procedure
 from ..services.geo import haversine_km
@@ -14,6 +15,7 @@ def hospital_dict(h: Hospital, distance: float | None = None, price: int | None 
         "lat": h.lat, "lng": h.lng, "address": h.address, "phone": h.phone, "rating": h.rating, "beds": h.beds,
         "nabh": h.nabh, "emergency_24x7": h.emergency_24x7, "accepts_pmjay": h.accepts_pmjay, "wait_days": h.wait_days,
         "specialties": h.specialties, "services": h.services,
+        **VERIFIED.get((h.city.name, h.osm_id), {"pmjay_empanelled": None}),
         "source": h.source, "osm_id": h.osm_id,
         "distance_km": round(distance, 2) if distance is not None else None,
         "price": price,

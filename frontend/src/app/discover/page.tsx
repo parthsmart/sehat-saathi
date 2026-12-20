@@ -309,7 +309,11 @@ export default function Discover() {
                           <SourceChip f={r as Facility & Sourced} />
                           <Rating value={r.rating} />
                           {r.emergency_24x7 && <span className="chip bg-bad-bg text-bad">24×7</span>}
-                          {r.accepts_pmjay && <span className="chip">PM-JAY</span>}
+                          {r.pmjay_empanelled ? (
+                            <span className="chip" title={r.pmjay_source}>PM-JAY empanelled (official list, {r.pmjay_as_of})</span>
+                          ) : r.facility_type === "hospital" && (
+                            <span className="chip-gray">{lang === "hi" ? "PM-JAY पोर्टल पर जाँचें" : "Check on the PM-JAY portal"}</span>
+                          )}
                           {r.nabh && <span className="chip">NABH</span>}
                           {r.price != null && <span className="num ml-auto font-semibold text-ink">{inr(r.price)}</span>}
                         </div>

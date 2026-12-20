@@ -45,6 +45,6 @@ export type City = { name: string; state: string; tier: number; lat: number; lng
 export type ProcedureT = { code: string; name: string; name_hi: string; category: string; specialty: string };
 export type Facility = {
   id: number; name: string; city: string; facility_type: string; category: string; lat: number; lng: number;
-  address: string; phone: string; rating: number; nabh: boolean; emergency_24x7: boolean; accepts_pmjay: boolean;
+  address: string; phone: string; rating: number; nabh: boolean; emergency_24x7: boolean; accepts_pmjay: boolean; pmjay_empanelled?: boolean | null; pmjay_source?: string; pmjay_as_of?: string;
   specialties: string[]; services: string[]; distance_km: number | null; price: number | null;
 };

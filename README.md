@@ -15,6 +15,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | Data | Source | Real? |
 |---|---|---|
 | Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
+| PM-JAY empanelment | [Kerala SHA public hospitals](https://sha.kerala.gov.in/?page_id=479&lang=en), accessed 2026-12-21, raw page in `backend/app/data/kerala-2026-12-21.html.txt` | 27 unmatched. Addresses lack coordinates. Existing acceptance filters are estimates only. |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
 | City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
