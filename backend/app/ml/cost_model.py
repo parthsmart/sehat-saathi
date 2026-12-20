@@ -35,7 +35,7 @@ NUM_FEATURES = ["city_tier", "nabh", "comorbid", "base_cost_log"]
 QUANTILES = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
 AGE_BANDS = ["0-17", "18-40", "41-60", "60+"]
 AGE_EFFECT = {"0-17": 0.95, "18-40": 1.0, "41-60": 1.08, "60+": 1.2}
-VERSION = 4
+VERSION = 5
 TARGET_ROWS = 160_000
 FEATURE_LABELS = {"procedure_code": "Treatment", "proc_category": "Treatment type", "hospital_category": "Hospital type",
                   "room": "Room category", "age_band": "Age", "city_tier": "City tier", "nabh": "NABH accreditation",
@@ -184,14 +184,14 @@ def _pmjay_check(db: Session, cm: CostModel) -> dict:
                         "share_below_pmjay": round(float(np.mean(r < 1)), 2)}
         # Count each distinct tariff once across cities sharing a rate.
         comparisons = []
-        for code, base, accredited in sorted({(code, row["non_nabh"], row["nabh"])
+        for tier, code, base, accredited in sorted({(row["tier"], code, row["non_nabh"], row["nabh"])
                                                for (_, code), row in CGHS.items()}):
             proc = db.get(Procedure, code)
             if proc is None:
                 continue
             for nabh, rate in enumerate((base, accredited)):
                 pred = cm.predict(dict(procedure_code=code, proc_category=proc.category, hospital_category=cat,
-                                       room="general", age_band="41-60", city_tier=2, nabh=nabh, comorbid=0,
+                                       room="general", age_band="41-60", city_tier=tier, nabh=nabh, comorbid=0,
                                        base_cost_log=math.log(proc.base_cost)))
                 comparisons.append(pred["p50"] / rate)
         if comparisons:
