@@ -1,0 +1,37 @@
+"use client";
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
+import { useEffect } from "react";
+import type { Facility } from "@/lib/api";
+import { inr } from "@/lib/api";
+
+const COLORS: Record<string, string> = { government: "#2563eb", trust: "#9333ea", private: "#0f8a6f", corporate: "#ea580c" };
+
+function Recenter({ lat, lng }: { lat: number; lng: number }) {
+  const map = useMap();
+  useEffect(() => { map.setView([lat, lng], 12); }, [lat, lng, map]);
+  return null;
+}
+
+export default function FacilityMap({ center, facilities, onSelect }: {
+  center: { lat: number; lng: number }; facilities: Facility[]; onSelect?: (f: Facility) => void;
+}) {
+  return (
+    <MapContainer center={[center.lat, center.lng]} zoom={12} className="h-[420px] w-full rounded-2xl">
+      <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <Recenter lat={center.lat} lng={center.lng} />
+      <CircleMarker center={[center.lat, center.lng]} radius={7} pathOptions={{ color: "#111", fillOpacity: 1 }}>
+        <Popup>You are here</Popup>
+      </CircleMarker>
+      {facilities.map((f) => (
+        <CircleMarker key={f.id} center={[f.lat, f.lng]} radius={f.facility_type === "hospital" ? 9 : 6}
+          pathOptions={{ color: COLORS[f.category] ?? "#0f8a6f", fillOpacity: 0.7 }}
+          eventHandlers={{ click: () => onSelect?.(f) }}>
+          <Popup>
+            <b>{f.name}</b><br />{f.category} {f.facility_type} · ★ {f.rating}
+            {f.price != null && <><br />Price: {inr(f.price)}</>}
+          </Popup>
+        </CircleMarker>
+      ))}
+    </MapContainer>
+  );
+}

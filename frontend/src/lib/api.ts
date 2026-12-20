@@ -1,0 +1,44 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export async function api<T = any>(
+  path: string,
+  opts: { method?: string; body?: unknown; admin?: boolean } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", "X-User-Id": "demo-user" };
+  if (opts.admin) headers["X-Role"] = "admin";
+  const res = await fetch(`${API_URL}${path}`, {
+    method: opts.method ?? (opts.body ? "POST" : "GET"),
+    headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new Error(detail.detail ? JSON.stringify(detail.detail) : `Request failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export const inr = (n: number | null | undefined) =>
+  n == null ? "—" : "₹" + Math.round(n).toLocaleString("en-IN");
+
+export const ROOMS = [
+  { value: "general", label: "General ward" },
+  { value: "semi_private", label: "Semi-private" },
+  { value: "private", label: "Private room" },
+  { value: "deluxe", label: "Deluxe" },
+];
+
+export const CATEGORIES = [
+  { value: "government", label: "Government" },
+  { value: "trust", label: "Charitable / trust" },
+  { value: "private", label: "Private" },
+  { value: "corporate", label: "Corporate / super-speciality" },
+];
+
+export type City = { name: string; state: string; tier: number; lat: number; lng: number };
+export type ProcedureT = { code: string; name: string; name_hi: string; category: string; specialty: string };
+export type Facility = {
+  id: number; name: string; city: string; facility_type: string; category: string; lat: number; lng: number;
+  address: string; phone: string; rating: number; nabh: boolean; emergency_24x7: boolean; accepts_pmjay: boolean;
+  specialties: string[]; services: string[]; distance_km: number | null; price: number | null;
+};
