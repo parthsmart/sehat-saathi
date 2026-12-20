@@ -1,15 +1,63 @@
-# Sehat Saathi: AI healthcare navigator and medical cost optimiser
+# Sehat Saathi (सेहत साथी)
 
-A hackathon prototype that helps patients in Tier 2 and Tier 3 Indian cities work out which specialist to see, find nearby care, compare hospitals, and estimate the full cost of treatment before they go.
+**AI-powered healthcare navigator and medical cost optimiser for Tier 2 and Tier 3 India.**
 
-```
-frontend/  Next.js 15 + Tailwind v4 + Leaflet (OpenStreetMap)   → http://localhost:3000
-backend/   FastAPI + SQLAlchemy + scikit-learn + Claude API     → http://localhost:8000/docs
-```
+A family in Gorakhpur is told their father needs cataract surgery. They don't know which hospital to trust, what it will really cost, or what the quotation leaves out. Sehat Saathi answers those three questions in plain English or Hindi, on the web or on an Android phone.
+
+- **Find the right care:** describe a problem in your own words and get the right specialist, nearby hospitals and doctors filtered by fee and the day they see patients, plus emergency mode.
+- **Know the real cost before you go:** an ML estimate with a range and confidence, the whole journey (tests, medicines, follow-ups, travel and stay), and a hospital comparison ranked by your priorities.
+- **Don't get surprised by the bill:** scan a quotation to see what is included, what will cost extra and which warning signs to watch for, plus the questions to ask before paying an advance.
+
+> All hospitals, doctors, prices and ratings are **synthetic demo data** modelled on public PM-JAY and CGHS rate ranges. The assistant gives guidance, never a diagnosis.
+
+---
+
+## What's inside
+
+| Feature | Page | What it does |
+|---|---|---|
+| AI assistant | `/assistant` | Free-text symptoms in English, Hindi or Hinglish → urgency, specialist and suggested tests. Red-flag emergency check runs first, without AI. |
+| Cost estimator | `/estimate` | P10, P50 and P90 cost for a procedure by city tier, hospital type, room, age and comorbidity. Itemised, with likely extra costs and a confidence level. |
+| Find care | `/discover` | Map and list of hospitals with specialty, treatment, distance, PM-JAY, NABH and 24×7 filters. **Doctors mode** adds fee, day available, language and experience filters. |
+| Compare hospitals | `/compare` | Ranks hospitals by your weights for cost, distance, rating and accreditation, and explains each score. |
+| Journey planner | `/journey` | Adds up the whole treatment journey for each hospital, not just the package price: consultation, tests, procedure, medicines, follow-ups, travel, stay and attendant food. |
+| Quotation checker | `/quote` | Scan or paste a hospital quotation → included, unclear and excluded items, a realistic total, **warning signs**, and questions to ask in EN or HI. |
+| Report summary | `/reports` | Scan or paste a lab report → plain-language summary with each value marked normal, low or high, plus questions for the doctor. |
+| My plans | `/plans` | Treatment budgets, expense tracking and reminders. |
+| Profile | `/profile` | Consent-gated health profile that can be deleted in one click. |
+| Admin | `/admin` | Data overview, model metrics and retraining (separate role). |
+| Android app | `frontend/android` | The same app packaged with Capacitor 7. See [ANDROID.md](ANDROID.md). |
+
+## How the AI works, and why you can trust it
+
+**1. Our own ML model sets the prices, not a chatbot.**
+Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) are trained on about 38,600 synthetic bills. On held-out data:
+
+| Metric | Sehat Saathi model | Simple baseline |
+|---|---|---|
+| Median error | **10.8%** | 34.8% |
+| Mean absolute error | **₹4,883** | ₹19,293 |
+| Real bills inside the P10–P90 range | 78% | – |
+
+**2. Free language models check each other.**
+Language models only read and classify text: symptoms, quotations and reports. They never set a price.
+- Two free models (Gemini and Groq) read the same text in parallel, and our rule engine is a third voter.
+- Every field is decided by vote. Anything a model "quotes" must actually appear in the text, or its vote is dropped.
+- When the votes split, a judge model (OpenRouter, then NVIDIA) may only *pick* one of the existing answers.
+- Any timeout, quota error or invalid answer counts as that model abstaining. With no keys at all, everything falls back to rules, so **the demo works offline**.
+
+**3. Safety first.**
+- Emergency red flags (chest pain, stroke signs, heavy bleeding and so on) are detected by keyword rules in English, Hindi and Hinglish, before any AI runs.
+- Names, phone numbers and ID numbers are removed before any text leaves the server.
+- Report values with known normal ranges are labelled by our rules, not by AI. A value the AI invents is dropped.
+- Quotation warnings are deterministic and quote the exact line they are based on. They are reasons to ask questions, never an accusation.
+
+**4. Scanning (OCR).**
+Text-based PDFs are read on the server with no AI. Photos and scanned PDFs go to Gemini's vision model, with NVIDIA as a backup for photos. The text always lands in an editable box so the user can check it.
 
 ## Quick start
 
-**Backend**
+**Backend** (Python 3.12)
 ```powershell
 cd backend
 python -m venv .venv
@@ -17,46 +65,51 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-On first start, the backend seeds a synthetic dataset into `healthnav.db` and trains the cost model into `artifacts/`, which takes roughly 10–30 seconds. Delete both to regenerate them.
+The first start seeds the synthetic data (20 cities, 248 facilities, 1,831 doctors, 34 procedures) and trains the cost model, in about 10–30 seconds. API docs are at http://localhost:8000/docs.
 
-**LLM (optional):** run `ant auth login`, or set `ANTHROPIC_API_KEY`. With `USE_LLM=false`, or when no credentials are found, the assistant and report summariser fall back to built-in rule engines, so the demo works offline.
+**AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 
-**Frontend**
+**Frontend** (Node 20+)
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
-Set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the API isn't on `http://localhost:8000`.
+Open http://localhost:3000. If the API isn't on port 8000, set `NEXT_PUBLIC_API_URL` in `frontend/.env.local`.
 
-## How it maps to the problem statement
+**Tests**
+```powershell
+cd backend; .venv\Scripts\python -m pytest -q
+cd frontend; npx tsc --noEmit; npm run lint
+```
 
-| Requirement | Where it lives |
+## Problem statement coverage
+
+| Requirement | Where |
 |---|---|
-| A. AI assistant (natural language, English and Hindi, specialty routing, no diagnosis) | `backend/app/services/assistant.py`, `ml/triage.py` · `/assistant` |
-| B. Cost estimator (itemised, location / hospital type / room aware, ranges plus confidence, data source, extra costs) | `backend/app/ml/cost_model.py` · `/estimate` |
-| C. Location-aware discovery with filters and a map | `routers/facilities.py` · `/discover` |
-| D. Comparison, ranking by preference, and explanations | `services/ranking.py`, `routers/costs.py` · `/compare` |
-| E. Plans, budgets, expense tracking, reminders, consent-gated profile | `routers/plans.py` · `/plans` |
-| F. Separate patient and admin interfaces | `routers/admin.py` · `/admin` |
-| Bonus: report summarisation, emergency discovery, ML cost prediction, cost-saving recommendations | `/reports`, `/discover?emergency=1`, `/estimate`, `/compare` |
+| A. AI assistant: natural language, multilingual, specialty routing, no diagnosis | `services/assistant.py`, `services/nlu.py`, `ml/triage.py` → `/assistant` |
+| B. Cost estimator: itemised, location, hospital type and room aware, ranges, confidence, extra costs | `ml/cost_model.py` → `/estimate` |
+| C. Location-aware discovery: map, filters, doctors | `routers/facilities.py` → `/discover` |
+| D. Comparison and ranking with explanations | `services/ranking.py` → `/compare`, `services/journey.py` → `/journey` |
+| E. Plans, budgets, expense tracking, reminders, consent-gated profile | `routers/plans.py` → `/plans`, `/profile` |
+| F. Separate patient and admin interfaces | `routers/admin.py` → `/admin` |
+| Bonus: report summaries, OCR, emergency mode, ML cost prediction, cost-saving tips, Android app | `/reports`, `/quote`, `/discover?emergency=1`, `/estimate`, `/journey`, `ANDROID.md` |
 
-## AI/ML components
+## Tech stack
 
-1. **Cost prediction:** three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) trained on log bill amounts from about 30k synthetic patient bills. The features are procedure, hospital category, city tier, room type, NABH status, age band and comorbidity. Confidence combines the relative width of the P10–P90 interval with how much training data backs the procedure. Holdout error and interval coverage are saved to `artifacts/cost_model_metrics.json` and shown in the UI.
-2. **Assistant:** a red-flag safety layer (English, Hindi and Hinglish keywords) always runs first, so emergency detection never depends on the LLM. Claude (`claude-opus-5-5`) then returns a strict JSON schema: reply, urgency, specialties from a fixed list, suggested tests from a fixed list of codes, and follow-up questions. A rule-based fallback takes over when the LLM is off or unreachable.
-3. **Explainable ranking:** a weighted score over cost, distance, rating and NABH accreditation, using the user's own weights. Each result shows its score breakdown and the reasons in plain language.
+```
+frontend/  Next.js 15 (App Router), React 19, Tailwind v4, Leaflet + OpenStreetMap, Capacitor 7 (Android)
+backend/   FastAPI, SQLAlchemy + SQLite, scikit-learn, pypdf, httpx
+AI         Gemini, Groq, OpenRouter, NVIDIA (free tiers), cross-checked by vote, plus our own rule engines
+```
 
-## Responsible AI and privacy
+## Known limits (before real-world use)
 
-- The assistant never diagnoses or prescribes. This is set in the system prompt, enforced by the schema, and stated in a disclaimer on every reply.
-- Every cost is labelled indicative, and the data source is shown next to the estimate.
-- All data is synthetic. Prices are modelled on the ranges in public PM-JAY and CGHS rate lists but are not real prices.
-- The health profile is stored only with explicit consent and can be deleted in one click.
+- **Data:** synthetic. Real use needs hospital-published rates (for example PM-JAY HBP packages) and real bill data.
+- **Auth:** the `X-User-Id` and `X-Role` headers are placeholders for real authentication (JWT, Supabase or similar).
+- **Database:** SQLite with Python distance maths. Production would use Postgres + PostGIS.
+- **Free AI tiers** have rate limits and may use prompts for training, which is why identifiers are scrubbed first.
 
-## Known shortcuts (replace before production)
+## Demo
 
-- **Auth:** the `X-User-Id` and `X-Role: admin` headers are placeholders. Swap in Supabase Auth or JWT.
-- **Database:** SQLite with Python haversine for distances. For Postgres, set `DATABASE_URL`, then use PostGIS `ST_DWithin` for geo queries.
-- **OCR:** not built yet. Add Tesseract or a vision model to `services/reports.py`.
-- **Mobile:** the web app is responsive and can be packaged as a PWA or wrapped with Capacitor.
+A 5-minute walkthrough for judges is in [docs/DEMO.md](docs/DEMO.md).
