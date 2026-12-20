@@ -12,6 +12,21 @@ function Recenter({ lat, lng }: { lat: number; lng: number }) {
   return null;
 }
 
+// Leaflet measures its container once. If the map starts hidden (mobile list view,
+// Android WebView first paint) it renders gray until resized, so re-measure whenever
+// the container's size changes.
+function AutoResize() {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(el);
+    const t = setTimeout(() => map.invalidateSize(), 250);
+    return () => { ro.disconnect(); clearTimeout(t); };
+  }, [map]);
+  return null;
+}
+
 export default function FacilityMap({ center, facilities, onSelect }: {
   center: { lat: number; lng: number }; facilities: Facility[]; onSelect?: (f: Facility) => void;
 }) {
@@ -19,6 +34,7 @@ export default function FacilityMap({ center, facilities, onSelect }: {
     <MapContainer center={[center.lat, center.lng]} zoom={12} className="h-[420px] w-full rounded-2xl">
       <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Recenter lat={center.lat} lng={center.lng} />
+      <AutoResize />
       <CircleMarker center={[center.lat, center.lng]} radius={7} pathOptions={{ color: "#111", fillOpacity: 1 }}>
         <Popup>You are here</Popup>
       </CircleMarker>
