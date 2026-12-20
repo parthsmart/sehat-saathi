@@ -1,0 +1,98 @@
+"""Reference tables used to generate synthetic data.
+
+All numbers are synthetic, chosen to sit in the same ballpark as public Indian rate lists
+(PM-JAY Health Benefit Package 2.0, CGHS rates) so demos look realistic. They are NOT real prices.
+"""
+
+# name, state, tier, lat, lng
+CITIES = [
+    ("Lucknow", "Uttar Pradesh", 2, 26.8467, 80.9462),
+    ("Kanpur", "Uttar Pradesh", 2, 26.4499, 80.3319),
+    ("Varanasi", "Uttar Pradesh", 2, 25.3176, 82.9739),
+    ("Agra", "Uttar Pradesh", 2, 27.1767, 78.0081),
+    ("Jaipur", "Rajasthan", 2, 26.9124, 75.7873),
+    ("Indore", "Madhya Pradesh", 2, 22.7196, 75.8577),
+    ("Bhopal", "Madhya Pradesh", 2, 23.2599, 77.4126),
+    ("Patna", "Bihar", 2, 25.5941, 85.1376),
+    ("Nagpur", "Maharashtra", 2, 21.1458, 79.0882),
+    ("Nashik", "Maharashtra", 2, 19.9975, 73.7898),
+    ("Coimbatore", "Tamil Nadu", 2, 11.0168, 76.9558),
+    ("Raipur", "Chhattisgarh", 2, 21.2514, 81.6296),
+    ("Ranchi", "Jharkhand", 2, 23.3441, 85.3096),
+    ("Dehradun", "Uttarakhand", 2, 30.3165, 78.0322),
+    ("Gorakhpur", "Uttar Pradesh", 3, 26.7606, 83.3732),
+    ("Bareilly", "Uttar Pradesh", 3, 28.3670, 79.4304),
+    ("Ajmer", "Rajasthan", 3, 26.4499, 74.6399),
+    ("Gaya", "Bihar", 3, 24.7914, 85.0002),
+    ("Jabalpur", "Madhya Pradesh", 3, 23.1815, 79.9864),
+    ("Madurai", "Tamil Nadu", 3, 9.9252, 78.1198),
+]
+
+SPECIALTIES = [
+    "General Medicine", "Cardiology", "Orthopedics", "Obstetrics & Gynecology", "Pediatrics",
+    "ENT", "Ophthalmology", "Dermatology", "Neurology", "Gastroenterology", "Urology",
+    "Nephrology", "Oncology", "Pulmonology", "Psychiatry", "General Surgery", "Endocrinology",
+    "Dentistry", "Radiology", "Pathology",
+]
+
+# code, name, name_hi, category, specialty, base_cost, los_days, pre_tests, follow_ups
+PROCEDURES = [
+    ("CONS-GEN", "General physician consultation", "सामान्य चिकित्सक परामर्श", "consultation", "General Medicine", 500, 0, [], 0),
+    ("CONS-SPL", "Specialist consultation", "विशेषज्ञ परामर्श", "consultation", "General Medicine", 900, 0, [], 1),
+    ("CONS-CARD", "Cardiologist consultation", "हृदय रोग विशेषज्ञ परामर्श", "consultation", "Cardiology", 1000, 0, ["ECG"], 1),
+    ("DX-CBC", "Complete blood count (CBC)", "सीबीसी रक्त जांच", "diagnostic", "Pathology", 350, 0, [], 0),
+    ("DX-LFT", "Liver function test", "लिवर फंक्शन टेस्ट", "diagnostic", "Pathology", 700, 0, [], 0),
+    ("DX-KFT", "Kidney function test", "किडनी फंक्शन टेस्ट", "diagnostic", "Pathology", 700, 0, [], 0),
+    ("DX-HBA1C", "HbA1c (diabetes)", "एचबीए1सी (मधुमेह)", "diagnostic", "Pathology", 500, 0, [], 0),
+    ("DX-LIPID", "Lipid profile", "लिपिड प्रोफाइल", "diagnostic", "Pathology", 600, 0, [], 0),
+    ("DX-XRAY", "X-ray (single view)", "एक्स-रे", "diagnostic", "Radiology", 450, 0, [], 0),
+    ("DX-USG", "Ultrasound abdomen", "पेट का अल्ट्रासाउंड", "diagnostic", "Radiology", 1200, 0, [], 0),
+    ("DX-ECG", "ECG", "ईसीजी", "diagnostic", "Cardiology", 300, 0, [], 0),
+    ("DX-ECHO", "2D Echocardiography", "2डी इकोकार्डियोग्राफी", "diagnostic", "Cardiology", 2200, 0, [], 0),
+    ("DX-TMT", "Treadmill test (TMT)", "ट्रेडमिल टेस्ट", "diagnostic", "Cardiology", 1800, 0, [], 0),
+    ("DX-CT", "CT scan (head)", "सीटी स्कैन (सिर)", "diagnostic", "Radiology", 3500, 0, [], 0),
+    ("DX-MRI", "MRI (brain / spine)", "एमआरआई (मस्तिष्क / रीढ़)", "diagnostic", "Radiology", 7000, 0, [], 0),
+    ("PR-DIAL", "Haemodialysis (per session)", "डायलिसिस (प्रति सत्र)", "therapy", "Nephrology", 2500, 0, ["DX-KFT"], 0),
+    ("PR-CHEMO", "Chemotherapy (per cycle)", "कीमोथेरेपी (प्रति चक्र)", "therapy", "Oncology", 22000, 1, ["DX-CBC", "DX-LFT"], 1),
+    ("PR-ENDO", "Upper GI endoscopy", "एंडोस्कोपी", "procedure", "Gastroenterology", 3500, 0, ["DX-CBC"], 1),
+    ("PR-ANGIO", "Coronary angiography", "कोरोनरी एंजियोग्राफी", "procedure", "Cardiology", 15000, 1, ["DX-ECG", "DX-ECHO", "DX-KFT"], 1),
+    ("SX-PTCA", "Angioplasty with 1 stent (PTCA)", "एंजियोप्लास्टी (1 स्टेंट)", "surgery", "Cardiology", 180000, 3, ["DX-ECG", "DX-ECHO", "DX-KFT", "DX-CBC"], 3),
+    ("SX-CABG", "Bypass surgery (CABG)", "बायपास सर्जरी (सीएबीजी)", "surgery", "Cardiology", 280000, 8, ["DX-ECHO", "PR-ANGIO", "DX-KFT", "DX-CBC"], 4),
+    ("SX-NDEL", "Normal delivery", "सामान्य प्रसव", "surgery", "Obstetrics & Gynecology", 25000, 2, ["DX-CBC", "DX-USG"], 2),
+    ("SX-CSEC", "Caesarean section (C-section)", "सिजेरियन ऑपरेशन", "surgery", "Obstetrics & Gynecology", 55000, 4, ["DX-CBC", "DX-USG"], 2),
+    ("SX-HYST", "Hysterectomy (laparoscopic)", "गर्भाशय निकालना (लैप्रोस्कोपिक)", "surgery", "Obstetrics & Gynecology", 75000, 3, ["DX-CBC", "DX-USG", "DX-KFT"], 2),
+    ("SX-APPX", "Appendectomy (laparoscopic)", "अपेंडिक्स ऑपरेशन", "surgery", "General Surgery", 55000, 3, ["DX-CBC", "DX-USG"], 2),
+    ("SX-CHOLE", "Gallbladder removal (lap. cholecystectomy)", "पित्ताशय की थैली निकालना", "surgery", "General Surgery", 65000, 3, ["DX-CBC", "DX-USG", "DX-LFT"], 2),
+    ("SX-HERN", "Hernia repair (mesh)", "हर्निया ऑपरेशन", "surgery", "General Surgery", 48000, 2, ["DX-CBC"], 2),
+    ("SX-CAT", "Cataract surgery (phaco + IOL)", "मोतियाबिंद ऑपरेशन", "surgery", "Ophthalmology", 25000, 0, ["DX-CBC"], 3),
+    ("SX-TKR", "Total knee replacement (one knee)", "घुटना प्रत्यारोपण (एक घुटना)", "surgery", "Orthopedics", 220000, 5, ["DX-XRAY", "DX-CBC", "DX-ECG", "DX-KFT"], 4),
+    ("SX-THR", "Total hip replacement", "कूल्हा प्रत्यारोपण", "surgery", "Orthopedics", 250000, 6, ["DX-XRAY", "DX-CBC", "DX-ECG"], 4),
+    ("SX-ACL", "ACL reconstruction (arthroscopic)", "एसीएल पुनर्निर्माण", "surgery", "Orthopedics", 120000, 2, ["DX-MRI", "DX-CBC"], 4),
+    ("SX-PCNL", "Kidney stone removal (PCNL)", "गुर्दे की पथरी निकालना (पीसीएनएल)", "surgery", "Urology", 75000, 3, ["DX-USG", "DX-KFT", "DX-CBC"], 2),
+    ("SX-TONS", "Tonsillectomy", "टॉन्सिल ऑपरेशन", "surgery", "ENT", 35000, 1, ["DX-CBC"], 1),
+    ("SX-SPINE", "Lumbar spine surgery (discectomy)", "रीढ़ की सर्जरी (डिस्केक्टॉमी)", "surgery", "Neurology", 160000, 4, ["DX-MRI", "DX-CBC", "DX-ECG"], 3),
+]
+
+# Price multipliers relative to a Tier-2 private hospital
+CATEGORY_MULT = {"government": 0.22, "trust": 0.6, "private": 1.0, "corporate": 1.55}
+TIER_MULT = {1: 1.35, 2: 1.0, 3: 0.82}
+ROOM_MULT = {"general": 1.0, "semi_private": 1.25, "private": 1.55, "deluxe": 1.95}
+
+# Share of the total bill by cost head, per procedure category (sums to 1)
+COST_HEADS = {
+    "consultation": {"Doctor fee": 1.0},
+    "diagnostic": {"Test charges": 0.9, "Reporting / consumables": 0.1},
+    "therapy": {"Procedure charges": 0.45, "Medicines & drugs": 0.35, "Room & nursing": 0.1, "Consumables": 0.1},
+    "procedure": {"Procedure charges": 0.5, "Doctor / specialist fee": 0.2, "Room & nursing": 0.1, "Medicines": 0.1, "Consumables": 0.1},
+    "surgery": {
+        "Surgeon & anaesthetist fee": 0.28, "OT charges": 0.17, "Room & nursing": 0.18,
+        "Implants & consumables": 0.17, "Medicines": 0.12, "In-patient diagnostics": 0.08,
+    },
+}
+
+HOSPITAL_PREFIXES = ["City", "Sanjeevani", "Arogya", "Jeevan", "Shree", "Sai", "Medilife", "CarePoint",
+                     "Navjeevan", "Swasthya", "Lifeline", "Metro", "Sunrise", "Apex", "Dhanvantari"]
+DOCTOR_FIRST = ["Amit", "Priya", "Rahul", "Neha", "Suresh", "Anita", "Vikram", "Kavita", "Rajesh", "Sunita",
+                "Arjun", "Pooja", "Manoj", "Deepa", "Sanjay", "Meera", "Rohit", "Shalini", "Alok", "Ritu"]
+DOCTOR_LAST = ["Sharma", "Verma", "Gupta", "Singh", "Yadav", "Mishra", "Patel", "Iyer", "Reddy", "Joshi",
+               "Agarwal", "Tiwari", "Pandey", "Nair", "Khan", "Das", "Chauhan", "Mehta"]
