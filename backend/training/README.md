@@ -43,10 +43,9 @@ fragments in 84 Hindi and 84 Hinglish examples, augmented with 40
 single-word examples extracted from the training texts. It exports the vocabulary,
 IDF and coefficients to `backend/app/ml/bilingual_weights.json` and evaluates
 the runtime predictor on `eval_bilingual.tsv` and `eval_short.tsv`. Together
-each language has 35 symptom descriptions and nine nonspecific examples.
-At a 0.60 threshold, the classifier returned the intended topic for 31
-Hindi and 29 Hinglish examples, up from 25 in each language before
-augmentation. It abstained on the remaining inputs. These tiny
+each language has 39 symptom descriptions and 11 nonspecific examples.
+The classifier returned 34 correct topics in each language. Counting
+appropriate abstentions, Hindi stayed at 45/50 and Hinglish rose from 44 to 45/50. It abstained on the remaining inputs. These tiny
 sets share vocabulary and authorship. They cannot establish performance
 with real patients or unfamiliar dialects.
 

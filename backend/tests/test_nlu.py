@@ -18,7 +18,7 @@ def _rows(name):
     return [json.loads(line) for line in (DATA / name).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-@pytest.mark.parametrize("name", ["nlu_test.jsonl", "nlu_blind_test.jsonl"])
+@pytest.mark.parametrize("name", ["nlu_test.jsonl", "nlu_blind_test.jsonl", "nlu_blind_test_2.jsonl"])
 def test_field_accuracy(name):
     rows = _rows(name)
     for field in FIELDS:

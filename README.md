@@ -20,6 +20,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
 | Faculty directory | [SGPGIMS Cardiology](https://www.sgpgims.org.in/Departments/Cardiology/Cardiology_index.html), checked 2026-12-21 | One official listing shown separately from sample searches. No inferred fee or schedule. |
 | Triage v3 | 57 authored training phrases and 54 new held-out prompts | Synthetic language examples, no clinical validation |
+| Request parsing and assistant | 50 authored requests, 12 additional bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 89/100 to 90/100. |
 | City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
 | Generic medicine prices (146 of 150 medicines and strengths) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. For the 124 additions the illustrative brand comparison is twice the generic price. Brand prices and the other 4 generics are labelled "estimate" |
@@ -81,7 +82,7 @@ It runs offline and powers the assistant when no AI key is set. When the languag
 | Hand-written set: 180 EN/HI/Hinglish sentences | **91.1%** | 97.2% | 51.7% |
 | Public dataset test split (212) | **96.2%** | 100% | 36.3% |
 
-Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 labelled EN/HI/Hinglish requests across all 66 city names and spellings, in `tests/test_nlu.py`.
+Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 original labelled requests (65 correct) and 50 new EN/HI/Hinglish requests (31 → 49 correct on all three fields), in `tests/test_nlu.py`.
 
 The model never decides an emergency: red-flag rules run first, and a test requires them to catch all 17 red-flag cases. `pytest` fails the build if blind-set accuracy drops below 75% (top 1) or 85% (top 3).
 
