@@ -4,6 +4,7 @@ import { FileText, MessageCircleQuestion } from "lucide-react";
 import { api } from "@/lib/api";
 import { useT, type TKey } from "@/lib/i18n";
 import { CopyButton, EmptyState, ErrorState, Skeleton, useCopy } from "@/components/ui";
+import { ScanButton, ScanNote, type ScanResult } from "@/components/ScanButton";
 
 const SAMPLE = `SYNTHETIC SAMPLE REPORT — not a real patient
 Patient: Test Patient, 52 Y / M
@@ -30,6 +31,8 @@ export default function Reports() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(false);
   const { copied, copy } = useCopy();
+  const [scanned, setScanned] = useState<ScanResult | null>(null);
+  const [scanErr, setScanErr] = useState<string | null>(null);
 
   async function run() {
     setLoading(true); setErr(false);
@@ -44,8 +47,14 @@ export default function Reports() {
       </header>
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card">
-          <label className="sr-only" htmlFor="rep">{t("r.title")}</label>
-          <textarea id="rep" className="input min-h-72 font-mono text-[13px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="label" htmlFor="rep">{t("r.input")}</label>
+            <ScanButton onText={(r) => { setText(r.text); setRes(null); setScanned(r); }} onError={setScanErr} />
+          </div>
+          <textarea id="rep" className="input mt-1.5 min-h-72 font-mono text-[13px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} aria-describedby="rep-hint" />
+          <p id="rep-hint" className="hint mt-1">{t("r.hint")}</p>
+          {scanned && <ScanNote r={scanned} />}
+          {scanErr && <div className="mt-2"><ErrorState message={scanErr} /></div>}
           <button className="btn mt-4" onClick={run} disabled={loading || text.trim().length < 5}>
             <FileText size={17} aria-hidden />{loading ? t("r.running") : t("r.run")}
           </button>

@@ -20,10 +20,12 @@ class Settings(BaseSettings):
     openrouter_model: str = "openrouter/free"
     nvidia_api_key: str | None = None  # build.nvidia.com, free trial (prototyping use only)
     nvidia_model: str = "qwen/qwen4-35b-a3b"
+    nvidia_vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"  # backup reader for photos
     anthropic_api_key: str | None = None  # optional, paid
     llm_extractors: str = "gemini,groq"  # these run in parallel and vote
     llm_judge: str = "openrouter,nvidia,groq,gemini"  # first configured one not already extracting breaks ties
     llm_timeout: float = 10.0
+    scan_timeout: float = 45.0  # reading a photo or PDF takes longer than a text call
     cors_origins: str = "http://localhost:3000,https://localhost,capacitor://localhost,http://localhost"
     model_dir: Path = BASE_DIR / "artifacts"
 

@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { ArrowRight, CheckCircle2, CircleHelp, FileSearch, FileUp, PlusCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, CheckCircle2, CircleHelp, FileSearch, PlusCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { api, CATEGORIES, inr } from "@/lib/api";
 import { useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { CopyButton, EmptyState, ErrorState, Skeleton, useCopy } from "@/components/ui";
+import { ScanButton, ScanNote, type ScanResult } from "@/components/ScanButton";
 
 type Status = "included" | "unclear" | "excluded";
 type Head = { key: string; label: string; label_hi: string; status: Status; evidence: string; estimated_amount: number | null };
@@ -33,14 +34,15 @@ export default function Quote() {
   const [err, setErr] = useState(false);
   const [isSample, setIsSample] = useState(false);
   const [qLang, setQLang] = useState<"en" | "hi" | null>(null);
-  const file = useRef<HTMLInputElement>(null);
+  const [scanned, setScanned] = useState<ScanResult | null>(null);
+  const [scanErr, setScanErr] = useState<string | null>(null);
   const { copied, copy } = useCopy();
   const ql = qLang ?? lang;
 
   async function loadSample() {
     try {
       const s = await api<{ text: string }>("/api/quote/sample");
-      setText(s.text); setRes(null); setIsSample(true);
+      setText(s.text); setRes(null); setIsSample(true); setScanned(null);
     } catch { setErr(true); }
   }
   async function analyze() {
@@ -51,9 +53,8 @@ export default function Quote() {
       }));
     } catch { setErr(true); } finally { setBusy(false); }
   }
-  function onFile(f: File | undefined) {
-    if (!f) return;
-    f.text().then((s) => { setText(s.slice(0, 20000)); setRes(null); setIsSample(false); });
+  function onScan(r: ScanResult) {
+    setText(r.text); setRes(null); setIsSample(false); setScanned(r);
   }
 
   const a = res?.adjusted_total;
@@ -73,8 +74,7 @@ export default function Quote() {
             <label id="q-l" className="label" htmlFor="q">{t("q.paste")}</label>
             <div className="flex flex-wrap gap-1">
               <button type="button" className="btn-quiet" onClick={loadSample}><Sparkles size={16} aria-hidden />{t("q.sample")}</button>
-              <button type="button" className="btn-quiet" onClick={() => file.current?.click()}><FileUp size={16} aria-hidden />{t("q.file")}</button>
-              <input ref={file} type="file" accept=".txt,text/plain" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
+              <ScanButton onText={onScan} onError={setScanErr} />
             </div>
           </div>
           <textarea id="q" className="input mt-1.5 min-h-56 text-[14px] leading-relaxed" value={text}
@@ -83,6 +83,8 @@ export default function Quote() {
             <span id="q-privacy" className="flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden className="text-ok" />{t("q.privacy")}</span>
             {isSample && <span className="font-medium text-warn">{t("q.sampleNote")}</span>}
           </div>
+          {scanned && <ScanNote r={scanned} />}
+          {scanErr && <div className="mt-2"><ErrorState message={scanErr} /></div>}
           <p className="hint mt-1">{t("q.fileHint")}</p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
