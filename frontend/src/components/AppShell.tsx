@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bot, Calculator, ChevronsLeft, ChevronsRight, ClipboardList, FileSearch, FileText, Home, LayoutGrid,
-  MapPin, Phone, Route, Scale, Settings2, UserRound, type LucideIcon,
+  MapPin, Phone, Pill, Route, Scale, Settings2, UserRound, type LucideIcon,
 } from "lucide-react";
 import BrandMark from "./BrandMark";
 import { LangSwitch, Sheet } from "./ui";
@@ -23,6 +23,7 @@ const GROUPS: { key: TKey; items: Item[] }[] = [
     { href: "/compare", key: "nav.compare", icon: Scale },
     { href: "/quote", key: "nav.quote", icon: FileSearch },
     { href: "/plans", key: "nav.plans", icon: ClipboardList },
+    { href: "/medicines", key: "nav.medicines", icon: Pill },
   ] },
   { key: "nav.tools", items: [
     { href: "/reports", key: "nav.reports", icon: FileText },
