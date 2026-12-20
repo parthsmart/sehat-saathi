@@ -83,4 +83,5 @@ def devNetwork = tasks.register("generateDebugNetworkConfig") {
     }
 }
 android.sourceSets.debug.res.srcDir(debugRes)
-tasks.named("preDebugBuild").configure { dependsOn(devNetwork) }
+tasks.configureEach { if (name == "preDebugBuild") dependsOn(devNetwork) }
+
