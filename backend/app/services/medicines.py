@@ -47,6 +47,14 @@ def match(name: str) -> tuple[dict | None, float]:
             s = _score(c, k)
             if s > best_s:
                 best, best_s = m, s
+    if best and best_s >= MATCH_MAYBE:
+        strength = re.search(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:mg\b|$)", name, re.I)
+        if strength:
+            variants = [m for m in CATALOGUE if m["salt"].casefold() == best["salt"].casefold()]
+            if len(variants) > 1:
+                best = next((m for m in variants if m["strength"] == strength[1] + " mg"), None)
+                if best is None:
+                    return None, 0.0
     return (best, round(best_s, 2)) if best_s >= MATCH_MAYBE else (None, round(best_s, 2))
 
 
