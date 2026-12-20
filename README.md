@@ -16,7 +16,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 |---|---|---|
 | Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
-| City coordinates and tiers | Public | Yes |
+| City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
 | Generic medicine prices (22 of 26 common medicines) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. Brand prices and the other 4 generics are labelled "estimate" |
 | Hospital package prices, doctor names, fees and OPD days, waiting times | Not published; modelled on PM-JAY / CGHS ranges | No: labelled "estimate" or "sample" in the app |
@@ -106,7 +106,7 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-The first start builds the database from the OpenStreetMap snapshot (66 cities, 6,428 real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
+The first start builds the database from the OpenStreetMap snapshot (68 cities, 6,625 selected real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
 
 **AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 

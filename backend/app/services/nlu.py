@@ -37,6 +37,8 @@ CITY_HI = {
     "धनबाद": "Dhanbad", "बिलासपुर": "Bilaspur", "ग्वालियर": "Gwalior", "उज्जैन": "Ujjain", "जोधपुर": "Jodhpur",
     "उदयपुर": "Udaipur", "कोटा": "Kota", "बीकानेर": "Bikaner", "हरिद्वार": "Haridwar", "जम्मू": "Jammu",
     "श्रीनगर": "Srinagar", "मुजफ्फरपुर": "Muzaffarpur", "मुज़फ़्फ़रपुर": "Muzaffarpur", "भागलपुर": "Bhagalpur",
+    "बेलगावी": "Belagavi", "बेलगाम": "Belagavi", "belgaum": "Belagavi", "belgavi": "Belagavi",
+    "दावणगेरे": "Davanagere", "दावनगेरे": "Davanagere", "davangere": "Davanagere",
     # common English / older spellings
     "lucknow": "Lucknow", "banaras": "Varanasi", "benaras": "Varanasi", "allahabad": "Prayagraj", "baroda": "Vadodara",
     "mysore": "Mysuru", "hubli": "Hubballi", "mangalore": "Mangaluru", "vizag": "Visakhapatnam", "trichy": "Tiruchirappalli",

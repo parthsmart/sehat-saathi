@@ -67,6 +67,8 @@ def main() -> None:
         "licence": "https://www.openstreetmap.org/copyright",
         "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "radius_km": RADIUS_M / 1000,
+        "osm_url": "https://www.openstreetmap.org/{osm}",
+        "city_dates": old.get("city_dates", {c: old.get("fetched_at") for c in old.get("cities", {})}),
         "cities": old.get("cities", {}),
     }
     headers = {"User-Agent": "sehat-saathi-hackathon-prototype/0.1"}
@@ -77,6 +79,7 @@ def main() -> None:
             els = fetch(client, query(lat, lng))
             rows = rows_from_elements(els)
             out["cities"][name] = rows
+            out["city_dates"][name] = out["fetched_at"]
             OUT.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
             print(f"{name}: {len(rows)}", flush=True)
             time.sleep(5)

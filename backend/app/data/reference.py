@@ -73,6 +73,12 @@ CITIES = [
     ("Srinagar", "Jammu & Kashmir", 2, 34.0837, 74.7973),
     ("Muzaffarpur", "Bihar", 3, 26.1209, 85.3647),
     ("Bhagalpur", "Bihar", 3, 25.2425, 86.9842),
+    # Checked 2026-12-21. HRA Y (Belgaum) and Z (unlisted) per
+    # https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4
+    # https://wiki.openstreetmap.org/wiki/Belgaum
+    ("Belagavi", "Karnataka", 2, 15.85727, 74.50693),
+    # https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en
+    ("Davanagere", "Karnataka", 3, 14.46667, 75.98333),
 ]
 
 SPECIALTIES = [

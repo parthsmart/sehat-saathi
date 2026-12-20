@@ -3,6 +3,77 @@
 "licence": "https://www.openstreetmap.org/copyright",
 "fetched_at": "2026-12-20",
 "radius_km": 15.0,
+"osm_url": "https://www.openstreetmap.org/{osm}",
+"city_dates": {
+"Lucknow": "2026-12-20",
+"Kanpur": "2026-12-20",
+"Varanasi": "2026-12-20",
+"Agra": "2026-12-20",
+"Jaipur": "2026-12-20",
+"Indore": "2026-12-20",
+"Bhopal": "2026-12-20",
+"Patna": "2026-12-20",
+"Nagpur": "2026-12-20",
+"Nashik": "2026-12-20",
+"Coimbatore": "2026-12-20",
+"Raipur": "2026-12-20",
+"Ranchi": "2026-12-20",
+"Dehradun": "2026-12-20",
+"Gorakhpur": "2026-12-20",
+"Bareilly": "2026-12-20",
+"Ajmer": "2026-12-20",
+"Gaya": "2026-12-20",
+"Jabalpur": "2026-12-20",
+"Madurai": "2026-12-20",
+"Prayagraj": "2026-12-20",
+"Meerut": "2026-12-20",
+"Aligarh": "2026-12-20",
+"Moradabad": "2026-12-20",
+"Jhansi": "2026-12-20",
+"Ludhiana": "2026-12-20",
+"Amritsar": "2026-12-20",
+"Jalandhar": "2026-12-20",
+"Chandigarh": "2026-12-20",
+"Surat": "2026-12-20",
+"Vadodara": "2026-12-20",
+"Rajkot": "2026-12-20",
+"Aurangabad": "2026-12-20",
+"Solapur": "2026-12-20",
+"Kolhapur": "2026-12-20",
+"Mysuru": "2026-12-20",
+"Hubballi": "2026-12-20",
+"Mangaluru": "2026-12-20",
+"Vijayawada": "2026-12-20",
+"Visakhapatnam": "2026-12-20",
+"Guntur": "2026-12-20",
+"Warangal": "2026-12-20",
+"Tiruchirappalli": "2026-12-20",
+"Salem": "2026-12-20",
+"Kochi": "2026-12-20",
+"Thiruvananthapuram": "2026-12-20",
+"Kozhikode": "2026-12-20",
+"Bhubaneswar": "2026-12-20",
+"Cuttack": "2026-12-20",
+"Guwahati": "2026-12-20",
+"Siliguri": "2026-12-20",
+"Durgapur": "2026-12-20",
+"Jamshedpur": "2026-12-20",
+"Dhanbad": "2026-12-20",
+"Bilaspur": "2026-12-20",
+"Gwalior": "2026-12-20",
+"Ujjain": "2026-12-20",
+"Jodhpur": "2026-12-20",
+"Udaipur": "2026-12-20",
+"Kota": "2026-12-20",
+"Bikaner": "2026-12-20",
+"Haridwar": "2026-12-20",
+"Jammu": "2026-12-20",
+"Srinagar": "2026-12-20",
+"Muzaffarpur": "2026-12-20",
+"Bhagalpur": "2026-12-20",
+"Belagavi": "2026-12-20",
+"Davanagere": "2026-12-20"
+},
 "cities": {
 "Lucknow": [
 {
@@ -144132,6 +144203,1949 @@
 "name": "Jawaharlal Nehru Medical College Hospital, Bhagalpur",
 "amenity": "hospital",
 "addr:postcode": "812001"
+}
+],
+"Belagavi": [
+{
+"osm": "node/13817119356",
+"lat": 15.863638,
+"lng": 74.486302,
+"name": "Healing Hands Clinic - Belagavi",
+"amenity": "hospital",
+"healthcare": "hospital",
+"healthcare:speciality": "proctology;piles;hernia;fissure;fistula;varicose_veins;pilondal_sinus",
+"website": "https://www.healinghandsclinic.co.in/belagavi/piles-fistula-hospital-in-belagavi/",
+"addr:street": "Ganeshpur Rd",
+"addr:city": "Belagavi",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/14024638146",
+"lat": 15.900338,
+"lng": 74.519069,
+"name": "Ekta Clinic",
+"amenity": "clinic",
+"healthcare": "clinic",
+"healthcare:speciality": "homeopathy;physiotherapy;emergency",
+"operator": "Ruhinaz",
+"operator:type": "ngo",
+"addr:housenumber": "1731",
+"addr:street": "Ekta street, Near Usmaniya Masjid",
+"addr:city": "Belgaum",
+"addr:postcode": "590010"
+},
+{
+"osm": "node/1473069861",
+"lat": 15.830894,
+"lng": 74.482354,
+"name": "Dhanvantri Clinic",
+"amenity": "hospital",
+"healthcare": "hospital",
+"healthcare:speciality": "general",
+"operator": "Rakesh Kattimani, Preeti Kattimani",
+"operator:type": "private"
+},
+{
+"osm": "node/1473155144",
+"lat": 15.827241,
+"lng": 74.500424,
+"name": "Chetan Clinic",
+"amenity": "clinic"
+},
+{
+"osm": "node/2312379105",
+"lat": 15.869405,
+"lng": 74.506506,
+"name": "Balaji Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/3233005003",
+"lat": 15.859187,
+"lng": 74.509094,
+"name": "Belgaum Children's Hospital",
+"amenity": "hospital",
+"addr:housenumber": "1st, 4th, 5th Floor, Shanbhag Chambers",
+"addr:street": "Kirloskar Road",
+"addr:city": "Belgaum",
+"addr:postcode": "590002"
+},
+{
+"osm": "node/3233877258",
+"lat": 15.860851,
+"lng": 74.508152,
+"name": "KLE City Polyclinic",
+"amenity": "hospital",
+"addr:housenumber": "Opposite Corporation Bank",
+"addr:street": "Samadevi Galli",
+"addr:city": "Belgaum",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6840905255",
+"lat": 15.86303,
+"lng": 74.507657,
+"name": "Sanjeevani Hospital Pvt Ltd, Belagavi",
+"amenity": "hospital",
+"healthcare": "hospital",
+"addr:postcode": "591102"
+},
+{
+"osm": "node/6844110199",
+"lat": 15.825789,
+"lng": 74.497511,
+"name": "Venugram Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"emergency": "no",
+"addr:housenumber": "785",
+"addr:street": "Near 3rd Railway Gate, SBI Colony",
+"addr:city": "Belgaum",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/6844110203",
+"lat": 15.829226,
+"lng": 74.501113,
+"name": "Dakshata Hospitals Pvt Ltd",
+"amenity": "hospital",
+"healthcare": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6845945394",
+"lat": 15.846184,
+"lng": 74.507424,
+"name": "Deccan Medical Centre",
+"amenity": "hospital",
+"healthcare": "hospital"
+},
+{
+"osm": "node/6847862470",
+"lat": 15.839495,
+"lng": 74.515689,
+"name": "KLE Ayurved Hospital",
+"amenity": "hospital",
+"healthcare": "hospital"
+},
+{
+"osm": "node/6853738226",
+"lat": 15.861525,
+"lng": 74.494781,
+"name": "Military Hospital",
+"amenity": "hospital",
+"healthcare": "hospital"
+},
+{
+"osm": "node/6853738229",
+"lat": 15.85219,
+"lng": 74.507586,
+"name": "Cantonment General Hospital",
+"amenity": "hospital",
+"healthcare": "hospital"
+},
+{
+"osm": "node/6938687901",
+"lat": 15.872352,
+"lng": 74.527732,
+"name": "Belgaum Cancer Hospital Pvt Ltd",
+"amenity": "hospital",
+"addr:postcode": "590010"
+},
+{
+"osm": "node/6938770120",
+"lat": 15.837439,
+"lng": 74.502094,
+"name": "Sri Sankalp Nursing Home",
+"amenity": "hospital",
+"healthcare": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6938777947",
+"lat": 15.85058,
+"lng": 74.516482,
+"name": "Om Hospital, Belagavi",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6938786501",
+"lat": 15.86047,
+"lng": 74.510246,
+"name": "Aditya Hospital, Belagavi",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6938792234",
+"lat": 15.86301,
+"lng": 74.508168,
+"name": "Hi-Tech Health Care and Diagnostic Centre Pvt Ltd",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6939002097",
+"lat": 15.874295,
+"lng": 74.514439,
+"name": "Vijaya Hospital, Belagavi",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6944224157",
+"lat": 15.857611,
+"lng": 74.511331,
+"name": "Natu Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6944240838",
+"lat": 15.834561,
+"lng": 74.525658,
+"name": "Shri Sai Multi Speciality Hospital",
+"amenity": "hospital",
+"addr:postcode": "590005"
+},
+{
+"osm": "node/6944256044",
+"lat": 15.875457,
+"lng": 74.524575,
+"name": "Sevashram Chikitsalaya",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/6944400816",
+"lat": 15.863432,
+"lng": 74.526619,
+"name": "Bhs Lakeview Hospital - Belgaum",
+"amenity": "hospital",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/6944576381",
+"lat": 15.837662,
+"lng": 74.500972,
+"name": "Dr. B. M. Patil Multispeciality Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6944586999",
+"lat": 15.828454,
+"lng": 74.502218,
+"name": "Ankur Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/6945340442",
+"lat": 15.841717,
+"lng": 74.517985,
+"name": "Shri Daneshwari Surgical and General Hospital",
+"amenity": "hospital",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/6947291965",
+"lat": 15.873378,
+"lng": 74.512695,
+"name": "Kale Orthopaedic Centre",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6947499717",
+"lat": 15.857936,
+"lng": 74.511324,
+"name": "Dr. Kodkany`s Eye Centre",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6947503994",
+"lat": 15.81356,
+"lng": 74.571975,
+"name": "Gopal Jinagouda Bharatesh Hospital",
+"amenity": "hospital",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/6947503995",
+"lat": 15.83482,
+"lng": 74.504027,
+"name": "Rainbow Hospital, Belagavi",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6947504000",
+"lat": 15.859931,
+"lng": 74.511479,
+"name": "Shri Kamakshi Clinic",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/6947504005",
+"lat": 15.861054,
+"lng": 74.507771,
+"name": "Sharada Hospital, Belagavi",
+"amenity": "hospital",
+"addr:postcode": "591201"
+},
+{
+"osm": "node/6947504006",
+"lat": 15.857557,
+"lng": 74.509625,
+"name": "Bagawadi Eye and Dental Care",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6947504011",
+"lat": 15.852377,
+"lng": 74.518279,
+"name": "Yash Hospital Critical Care Center",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6947524206",
+"lat": 15.843364,
+"lng": 74.508892,
+"name": "Sarode Orthopaedic Centre",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6947716783",
+"lat": 15.875575,
+"lng": 74.517463,
+"name": "Dr.Kotwals Maternity and General Hospsital",
+"amenity": "hospital",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/6948411397",
+"lat": 15.867124,
+"lng": 74.510187,
+"name": "Vasan Eye Care Hospital, Belagavi",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/6950109187",
+"lat": 15.864683,
+"lng": 74.474912,
+"name": "Suiddhi Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029418",
+"lat": 15.869648,
+"lng": 74.486284,
+"name": "Dr. Sharma's Medical & Dental Clinic",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029419",
+"lat": 15.855266,
+"lng": 74.511589,
+"name": "Dr. Gizare Maternity Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029420",
+"lat": 15.905494,
+"lng": 74.51861,
+"name": "Kedar Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/7572029421",
+"lat": 15.831696,
+"lng": 74.502738,
+"name": "Netradarshan Super Speciality Eye Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/7572029422",
+"lat": 15.879683,
+"lng": 74.527828,
+"name": "Dr. Murgesh Patil Vaatsalya Children's Clinic",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029423",
+"lat": 15.864026,
+"lng": 74.528617,
+"name": "Uswa Clinic",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029425",
+"lat": 15.866761,
+"lng": 74.499984,
+"name": "Jangu Clinic",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029426",
+"lat": 15.822993,
+"lng": 74.503285,
+"name": "Rehana Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029427",
+"lat": 15.880788,
+"lng": 74.521147,
+"name": "Parvati Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029428",
+"lat": 15.83396,
+"lng": 74.515935,
+"name": "Anjaneya Clinic, Dr. Chikodi",
+"amenity": "clinic",
+"addr:postcode": "590011"
+},
+{
+"osm": "node/7572029429",
+"lat": 15.853875,
+"lng": 74.514324,
+"name": "Varada Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029430",
+"lat": 15.827609,
+"lng": 74.493498,
+"name": "Pathade Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029431",
+"lat": 15.831296,
+"lng": 74.482603,
+"name": "Ayush Clinic",
+"amenity": "clinic",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029432",
+"lat": 15.842841,
+"lng": 74.521877,
+"name": "Samant Clinic",
+"amenity": "clinic",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/7572029433",
+"lat": 15.84298,
+"lng": 74.517738,
+"name": "Belgaum Children's Hospital",
+"amenity": "hospital",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/7572029434",
+"lat": 15.870616,
+"lng": 74.489206,
+"name": "Shambhavi Clinic",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029435",
+"lat": 15.854624,
+"lng": 74.511175,
+"name": "Shree Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029436",
+"lat": 15.863987,
+"lng": 74.517321,
+"name": "Shri Ratna Clinic",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029437",
+"lat": 15.834981,
+"lng": 74.507178,
+"name": "Dr. Bhate Hospital",
+"amenity": "hospital",
+"addr:postcode": "590011"
+},
+{
+"osm": "node/7572029438",
+"lat": 15.855211,
+"lng": 74.511282,
+"name": "Aashirwad Hospitals",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029439",
+"lat": 15.830411,
+"lng": 74.482266,
+"name": "Clinic",
+"amenity": "hospital",
+"healthcare": "hospital",
+"emergency": "no",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029440",
+"lat": 15.840315,
+"lng": 74.517392,
+"name": "Om Sai Eye Clinic",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029441",
+"lat": 15.854395,
+"lng": 74.511337,
+"name": "Dr. Ankolekar's Maternity & Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029442",
+"lat": 15.824263,
+"lng": 74.50325,
+"name": "Chintamani Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029443",
+"lat": 15.833882,
+"lng": 74.504882,
+"name": "Ashirwad Maternity Home",
+"amenity": "clinic",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029444",
+"lat": 15.831455,
+"lng": 74.520387,
+"name": "Patil Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "590005"
+},
+{
+"osm": "node/7572029445",
+"lat": 15.855872,
+"lng": 74.510407,
+"name": "Chaitanya Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029446",
+"lat": 15.836291,
+"lng": 74.500467,
+"name": "Tendulkar Clinic",
+"amenity": "clinic",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029447",
+"lat": 15.832816,
+"lng": 74.520506,
+"name": "Khot Hospital & Nursing Home",
+"amenity": "hospital",
+"addr:postcode": "590005"
+},
+{
+"osm": "node/7572029448",
+"lat": 15.879105,
+"lng": 74.524661,
+"name": "Chirayu Life Care",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029449",
+"lat": 15.869901,
+"lng": 74.481413,
+"name": "Gorpade Hospital",
+"amenity": "hospital",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029452",
+"lat": 15.829039,
+"lng": 74.503286,
+"name": "Lifeline Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029453",
+"lat": 15.837491,
+"lng": 74.507598,
+"name": "Raghavendra Children Hospital",
+"amenity": "clinic",
+"healthcare": "clinic",
+"healthcare:speciality": "paediatrics",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029454",
+"lat": 15.877747,
+"lng": 74.521651,
+"name": "Spandan Superspeciality Hospital",
+"amenity": "hospital",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029455",
+"lat": 15.819902,
+"lng": 74.503315,
+"name": "Shri Sai Speciality Polyclinic",
+"amenity": "clinic"
+},
+{
+"osm": "node/7572029457",
+"lat": 15.848552,
+"lng": 74.516659,
+"name": "Apoorva Hospital",
+"amenity": "hospital",
+"addr:postcode": "590002"
+},
+{
+"osm": "node/7572029458",
+"lat": 15.856445,
+"lng": 74.511736,
+"name": "Tukkar Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029459",
+"lat": 15.853882,
+"lng": 74.513131,
+"name": "Matrutva Maternity & Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029460",
+"lat": 15.837576,
+"lng": 74.518705,
+"name": "Dr. Dhotre Hospital",
+"amenity": "hospital",
+"addr:postcode": "590005"
+},
+{
+"osm": "node/7572029461",
+"lat": 15.84507,
+"lng": 74.513472,
+"name": "Dr. Bhushan Desai's Kidney Stone Clinic",
+"amenity": "clinic",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/7572029462",
+"lat": 15.828745,
+"lng": 74.504108,
+"name": "Nava Jeevan Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/7572029464",
+"lat": 15.895409,
+"lng": 74.510456,
+"name": "Gurukrupa Ayurvedic Clinic",
+"amenity": "clinic",
+"addr:postcode": "590010"
+},
+{
+"osm": "node/7572029465",
+"lat": 15.872107,
+"lng": 74.526872,
+"name": "ESI Hospital",
+"amenity": "hospital",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029466",
+"lat": 15.838733,
+"lng": 74.508525,
+"name": "Akshaya Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029467",
+"lat": 15.839638,
+"lng": 74.510578,
+"name": "Kajarekar Ayurvedic Hospital",
+"amenity": "hospital",
+"addr:postcode": "590011"
+},
+{
+"osm": "node/7572029469",
+"lat": 15.869501,
+"lng": 74.486842,
+"name": "Gurubasava Hospital",
+"amenity": "hospital",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029470",
+"lat": 15.854455,
+"lng": 74.510986,
+"name": "Gizare Maternity Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029471",
+"lat": 15.840188,
+"lng": 74.525038,
+"name": "Dr. Dhakoji Hospital",
+"amenity": "hospital",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/7572029472",
+"lat": 15.836974,
+"lng": 74.522231,
+"name": "Dr. Pote's Maternity & Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "590005"
+},
+{
+"osm": "node/7572029473",
+"lat": 15.863852,
+"lng": 74.528931,
+"name": "Dr. Sadaruddins clinic",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029475",
+"lat": 15.835953,
+"lng": 74.49587,
+"name": "Moon Maternity & Children's Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029477",
+"lat": 15.857607,
+"lng": 74.509399,
+"name": "Kutre Clinic",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029478",
+"lat": 15.865269,
+"lng": 74.52234,
+"name": "Dhumale Childern Hospital",
+"amenity": "hospital",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029479",
+"lat": 15.886986,
+"lng": 74.511674,
+"name": "Dr. Mane's Clinic",
+"amenity": "clinic",
+"addr:postcode": "590010"
+},
+{
+"osm": "node/7572029480",
+"lat": 15.827589,
+"lng": 74.494225,
+"name": "Wagale Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029481",
+"lat": 15.848074,
+"lng": 74.515161,
+"name": "Dr. Raikar Ortho Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029483",
+"lat": 15.842836,
+"lng": 74.51242,
+"name": "Mai Hospital",
+"amenity": "hospital",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029484",
+"lat": 15.832149,
+"lng": 74.519419,
+"name": "Choudhari Hospital",
+"amenity": "hospital",
+"addr:postcode": "590005"
+},
+{
+"osm": "node/7572029485",
+"lat": 15.820932,
+"lng": 74.503096,
+"name": "Harihar Doctor Clinic",
+"amenity": "clinic",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029486",
+"lat": 15.826388,
+"lng": 74.490133,
+"name": "Sanjivini Clinic",
+"amenity": "clinic",
+"addr:postcode": "590006"
+},
+{
+"osm": "node/7572029489",
+"lat": 15.880904,
+"lng": 74.520454,
+"name": "Spandan Multispeciality Hospital",
+"amenity": "hospital",
+"addr:postcode": "590010"
+},
+{
+"osm": "node/7572029492",
+"lat": 15.845869,
+"lng": 74.516896,
+"name": "Dr. Hosmani Endocrine Centre",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029494",
+"lat": 15.864887,
+"lng": 74.509292,
+"name": "Belgaum Veterinary Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029495",
+"lat": 15.855314,
+"lng": 74.518326,
+"name": "Kedar Homeopathy Clinic",
+"amenity": "clinic",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029496",
+"lat": 15.860436,
+"lng": 74.507966,
+"name": "Madhavbaug Clinic",
+"amenity": "clinic",
+"addr:postcode": "590002"
+},
+{
+"osm": "node/7572029497",
+"lat": 15.857925,
+"lng": 74.50856,
+"name": "Ashwin Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029498",
+"lat": 15.879649,
+"lng": 74.526351,
+"name": "Dr. Vijaykumar hospital",
+"amenity": "hospital",
+"addr:postcode": "590017"
+},
+{
+"osm": "node/7572029499",
+"lat": 15.861406,
+"lng": 74.512726,
+"name": "Navajeevan Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/7572029500",
+"lat": 15.865654,
+"lng": 74.488725,
+"name": "Asana Clinic",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029501",
+"lat": 15.84015,
+"lng": 74.519791,
+"name": "Siddhi Hospital",
+"amenity": "hospital",
+"addr:postcode": "590003"
+},
+{
+"osm": "node/7572029502",
+"lat": 15.877869,
+"lng": 74.52408,
+"name": "Namita Clinic",
+"amenity": "clinic",
+"addr:postcode": "590016"
+},
+{
+"osm": "node/7572029504",
+"lat": 15.864837,
+"lng": 74.484231,
+"name": "Dr. Mane's Multi Speciality Homeopathic Clinic",
+"amenity": "clinic",
+"addr:postcode": "591108"
+},
+{
+"osm": "node/7572029505",
+"lat": 15.86105,
+"lng": 74.509734,
+"name": "Shanti Hospital",
+"amenity": "hospital",
+"addr:postcode": "590001"
+},
+{
+"osm": "node/8187977806",
+"lat": 15.877145,
+"lng": 74.535909,
+"name": "Bapuji Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8187977807",
+"lat": 15.876871,
+"lng": 74.512704,
+"name": "Bhumi Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8187977814",
+"lat": 15.872774,
+"lng": 74.517313,
+"name": "Ashok Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188036893",
+"lat": 15.9659,
+"lng": 74.451225,
+"name": "Phc Handignur",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037023",
+"lat": 15.86767,
+"lng": 74.612479,
+"name": "Shinde Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037026",
+"lat": 15.866304,
+"lng": 74.589529,
+"name": "Government Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037030",
+"lat": 15.864196,
+"lng": 74.511549,
+"name": "Al-Hayat Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037042",
+"lat": 15.845513,
+"lng": 74.521649,
+"name": "Urban Primary Health Center Khasbag",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037054",
+"lat": 15.83181,
+"lng": 74.522158,
+"name": "Mai Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037056",
+"lat": 15.829423,
+"lng": 74.499395,
+"name": "Mai Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037093",
+"lat": 15.768293,
+"lng": 74.428398,
+"name": "Government Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "way/134103710",
+"lat": 15.870524,
+"lng": 74.511275,
+"name": "Bims Hospital",
+"amenity": "hospital",
+"emergency": "yes",
+"addr:postcode": "590001"
+},
+{
+"osm": "way/134103793",
+"lat": 15.887901,
+"lng": 74.519919,
+"name": "K L E S Hospital",
+"name:hi": "KLE'S Dr. Prabkhar Kore Hospital",
+"amenity": "hospital",
+"emergency": "yes",
+"addr:postcode": "590010"
+},
+{
+"osm": "way/222251449",
+"lat": 15.868489,
+"lng": 74.510306,
+"name": "Civil District Hospiltal",
+"amenity": "hospital",
+"addr:postcode": "590001"
+}
+],
+"Davanagere": [
+{
+"osm": "node/1471724072",
+"lat": 14.46355,
+"lng": 75.914034,
+"name": "Ramakrishna Nursing Home",
+"amenity": "hospital",
+"emergency": "yes"
+},
+{
+"osm": "node/1472217311",
+"lat": 14.457372,
+"lng": 75.9169,
+"name": "Chigateri General Hospital",
+"amenity": "hospital",
+"emergency": "yes"
+},
+{
+"osm": "node/1474221495",
+"lat": 14.487404,
+"lng": 75.849909,
+"name": "Tapovana Nature Cure Hospital",
+"amenity": "clinic",
+"emergency": "no"
+},
+{
+"osm": "node/1782284238",
+"lat": 14.452459,
+"lng": 75.927832,
+"name": "Esi Hospital Nituvalli",
+"amenity": "hospital",
+"emergency": "yes",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/1822632584",
+"lat": 14.460201,
+"lng": 75.918933,
+"name": "City Central Hospital",
+"amenity": "hospital",
+"emergency": "yes",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/1822746318",
+"lat": 14.432222,
+"lng": 75.9625,
+"name": "Vishwaradhya Cancer Hospital",
+"amenity": "hospital",
+"emergency": "no"
+},
+{
+"osm": "node/1840178983",
+"lat": 14.455421,
+"lng": 75.914807,
+"name": "City Medical Center",
+"amenity": "hospital",
+"emergency": "no"
+},
+{
+"osm": "node/1942577801",
+"lat": 14.459819,
+"lng": 75.917472,
+"name": "Drishti Speciality Eye Clinic",
+"amenity": "clinic",
+"emergency": "no",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/2459118045",
+"lat": 14.454784,
+"lng": 75.912753,
+"name": "Shilpa Diagnostics Pvt Ltd",
+"amenity": "hospital",
+"healthcare": "laboratory",
+"emergency": "yes",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/2459798102",
+"lat": 14.468235,
+"lng": 75.915064,
+"name": "Veterinary Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"emergency": "yes"
+},
+{
+"osm": "node/4836231584",
+"lat": 14.456643,
+"lng": 75.914313,
+"name": "Davangere Netralaya",
+"amenity": "hospital"
+},
+{
+"osm": "node/4836239118",
+"lat": 14.455104,
+"lng": 75.91347,
+"name": "Karsur Eye And Skin Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/6938253706",
+"lat": 14.460127,
+"lng": 75.916198,
+"name": "Mruthyunjaya Memorial Eye Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6938690613",
+"lat": 14.460135,
+"lng": 75.918247,
+"name": "Latha Nursing Home, Davangere",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6938928631",
+"lat": 14.45703,
+"lng": 75.91906,
+"name": "Apoorva Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6939172844",
+"lat": 14.470362,
+"lng": 75.925197,
+"name": "Sri Gurunath Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/6939225753",
+"lat": 14.469748,
+"lng": 75.924652,
+"name": "Ravi Nursing Home, Davangere",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/6939228849",
+"lat": 14.461066,
+"lng": 75.911994,
+"name": "Madhavi Hospital, Davangere",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6939234028",
+"lat": 14.45961,
+"lng": 75.916827,
+"name": "Nandi Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6939234029",
+"lat": 14.453509,
+"lng": 75.914986,
+"name": "Kadli Ningamma Memorial hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6939237968",
+"lat": 14.460672,
+"lng": 75.912026,
+"name": "Vinayaka Hospital, Davangere",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6939257269",
+"lat": 14.463353,
+"lng": 75.916858,
+"name": "Susruta Eye Clinic And Laser Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6939278711",
+"lat": 14.4594,
+"lng": 75.918995,
+"name": "Anugraha Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6939307164",
+"lat": 14.46156,
+"lng": 75.925967,
+"name": "Sri Ramakrishna Nursing Home",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6939314730",
+"lat": 14.449991,
+"lng": 75.91207,
+"name": "Davanagere Heart Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6944231461",
+"lat": 14.453891,
+"lng": 75.905295,
+"name": "Mavintop Hospital - Davangere",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6944561976",
+"lat": 14.461386,
+"lng": 75.91799,
+"name": "Ashwini Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6944861702",
+"lat": 14.458018,
+"lng": 75.918819,
+"name": "Eye Care Centre, Davangere",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6947600196",
+"lat": 14.458739,
+"lng": 75.918888,
+"name": "Vasan Eye Care Hospital, Davangere",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/6947707794",
+"lat": 14.457836,
+"lng": 75.918877,
+"name": "Shivaprakash Memorial Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6948190778",
+"lat": 14.458135,
+"lng": 75.91248,
+"name": "Sanjeevini Hospital (Karnataka)",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/6948424466",
+"lat": 14.45905,
+"lng": 75.917729,
+"name": "Suchetana Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7205339632",
+"lat": 14.456537,
+"lng": 75.920488,
+"name": "City Central Hospital - Unit II",
+"amenity": "hospital",
+"healthcare": "hospital",
+"healthcare:speciality": "orthopaedics;neurology",
+"operator": "City Central Hospital",
+"operator:type": "private",
+"phone": "+918192257192",
+"addr:street": "Hadadi Road",
+"addr:city": "Davanagere",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600651",
+"lat": 14.459613,
+"lng": 75.916364,
+"name": "My Heart Care Clinic",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600652",
+"lat": 14.467679,
+"lng": 75.911067,
+"name": "Reddy Clinic",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600653",
+"lat": 14.461705,
+"lng": 75.91481,
+"name": "Aditya Health Care",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600655",
+"lat": 14.463582,
+"lng": 75.91759,
+"name": "Das Home Care Nursing",
+"amenity": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600656",
+"lat": 14.461229,
+"lng": 75.909784,
+"name": "Sai Balaji Speciality Clinic",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600658",
+"lat": 14.461197,
+"lng": 75.909784,
+"name": "Drona Physiotherapy",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600659",
+"lat": 14.472651,
+"lng": 75.925223,
+"name": "Poornima Clinic",
+"amenity": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600660",
+"lat": 14.459642,
+"lng": 75.914983,
+"name": "Nandini IVF Clinic and Child Health Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600661",
+"lat": 14.465789,
+"lng": 75.902445,
+"name": "Shivendra Clinic",
+"amenity": "clinic",
+"addr:street": "Davangere, Karnataka, India",
+"addr:city": "Davanagere",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600665",
+"lat": 14.468986,
+"lng": 75.926614,
+"name": "Nirmala Health Centre",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600667",
+"lat": 14.459934,
+"lng": 75.918085,
+"name": "Pooja Children Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600671",
+"lat": 14.458634,
+"lng": 75.919227,
+"name": "Alur Super Speciality Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600672",
+"lat": 14.459392,
+"lng": 75.915072,
+"name": "Sindhu Speciality Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600673",
+"lat": 14.457603,
+"lng": 75.918948,
+"name": "Aruna Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600674",
+"lat": 14.44529,
+"lng": 75.914078,
+"name": "Jiva Ayurveda Hospital",
+"amenity": "hospital",
+"addr:postcode": "577005"
+},
+{
+"osm": "node/7566600675",
+"lat": 14.469359,
+"lng": 75.923601,
+"name": "Raghavendra Nursing Home and Poly Clinic",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600677",
+"lat": 14.4589,
+"lng": 75.912983,
+"name": "Narvekar Speciality Clinic",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600678",
+"lat": 14.460801,
+"lng": 75.920369,
+"name": "Amruth",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600681",
+"lat": 14.460011,
+"lng": 75.918283,
+"name": "Latha Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600682",
+"lat": 14.469671,
+"lng": 75.9166,
+"name": "Babu Clinic",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600684",
+"lat": 14.445598,
+"lng": 75.912702,
+"name": "Bandamma Clinic",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600685",
+"lat": 14.467401,
+"lng": 75.918315,
+"name": "Adarsha Clinic",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600686",
+"lat": 14.456745,
+"lng": 75.921784,
+"name": "Phoenix Clinic",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600687",
+"lat": 14.462381,
+"lng": 75.914535,
+"name": "Spandana Urology Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600688",
+"lat": 14.46057,
+"lng": 75.912094,
+"name": "Jayadeva Maternal & Child Health Centre",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600691",
+"lat": 14.456277,
+"lng": 75.913396,
+"name": "Surabhi Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600692",
+"lat": 14.475224,
+"lng": 75.925342,
+"name": "Dr. Hiremath Speciality Clinic",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600693",
+"lat": 14.458265,
+"lng": 75.918722,
+"name": "Shiva Prakash Memorial Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600694",
+"lat": 14.459359,
+"lng": 75.914073,
+"name": "Mallige Health Care Centre",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600695",
+"lat": 14.449971,
+"lng": 75.914658,
+"name": "Dr. B M Vishwanath Clinic",
+"amenity": "clinic",
+"addr:postcode": "577005"
+},
+{
+"osm": "node/7566600697",
+"lat": 14.454845,
+"lng": 75.920467,
+"name": "Boovarah Sanjeevini Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600699",
+"lat": 14.464356,
+"lng": 75.917225,
+"name": "Unity Health Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600702",
+"lat": 14.453653,
+"lng": 75.91437,
+"name": "Dr. Rajeev Agarwal Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600705",
+"lat": 14.475937,
+"lng": 75.925775,
+"name": "Dr. Vijayakumar Clinic & Maternity Hospital",
+"amenity": "hospital",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600708",
+"lat": 14.454543,
+"lng": 75.911435,
+"name": "Veda Maternal and Child Health Centre",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600710",
+"lat": 14.459727,
+"lng": 75.916692,
+"name": "Amruth Homeo Clinic",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600714",
+"lat": 14.472634,
+"lng": 75.925643,
+"name": "Patil Nursing Home",
+"amenity": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600715",
+"lat": 14.460375,
+"lng": 75.91696,
+"name": "Davanagere Health Care Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600716",
+"lat": 14.451441,
+"lng": 75.915155,
+"name": "Vidyasagar Hospital",
+"amenity": "hospital",
+"addr:postcode": "577005"
+},
+{
+"osm": "node/7566600718",
+"lat": 14.459762,
+"lng": 75.918191,
+"name": "Gurushree Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600719",
+"lat": 14.449322,
+"lng": 75.911018,
+"name": "Dr. Prema Prabhudev Clinic",
+"amenity": "clinic",
+"addr:postcode": "577005"
+},
+{
+"osm": "node/7566600720",
+"lat": 14.461046,
+"lng": 75.912444,
+"name": "M. K. Memorial Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600724",
+"lat": 14.458196,
+"lng": 75.91231,
+"name": "Puranthara Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600725",
+"lat": 14.45989,
+"lng": 75.927282,
+"name": "Mavinthop Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600729",
+"lat": 14.467623,
+"lng": 75.917268,
+"name": "Zareen Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600730",
+"lat": 14.459657,
+"lng": 75.916815,
+"name": "Sneha Heart Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600731",
+"lat": 14.461676,
+"lng": 75.916951,
+"name": "Speciality Care Centre",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600732",
+"lat": 14.457895,
+"lng": 75.921489,
+"name": "Puttur Nature Cure Hospital",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600733",
+"lat": 14.457542,
+"lng": 75.907199,
+"name": "Soukhyada Hospital",
+"amenity": "hospital",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600734",
+"lat": 14.460501,
+"lng": 75.917293,
+"name": "Sneha Speciality & Dental Centre",
+"amenity": "hospital",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600737",
+"lat": 14.469815,
+"lng": 75.924562,
+"name": "Nagarathna Danta Chikitsalaya",
+"amenity": "clinic",
+"healthcare": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600742",
+"lat": 14.457575,
+"lng": 75.920643,
+"name": "Chirayu Ayurvedic Healthcare",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600743",
+"lat": 14.472894,
+"lng": 75.923268,
+"name": "Manjunath Clinic",
+"amenity": "clinic",
+"addr:postcode": "577002"
+},
+{
+"osm": "node/7566600749",
+"lat": 14.450271,
+"lng": 75.913307,
+"name": "Mekas Hospital",
+"amenity": "hospital",
+"addr:postcode": "577005"
+},
+{
+"osm": "node/7566600750",
+"lat": 14.454361,
+"lng": 75.914963,
+"name": "Manasa Clinic",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600751",
+"lat": 14.45323,
+"lng": 75.911874,
+"name": "Sujan Gastroenterology & Maternity Centre",
+"amenity": "clinic",
+"addr:postcode": "577004"
+},
+{
+"osm": "node/7566600752",
+"lat": 14.47519,
+"lng": 75.925324,
+"name": "Dr. Shah Abrar Clinic",
+"amenity": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/7566600753",
+"lat": 14.475825,
+"lng": 75.925715,
+"name": "Sarkhazi Clinic",
+"amenity": "clinic",
+"addr:postcode": "577001"
+},
+{
+"osm": "node/8188037595",
+"lat": 14.570463,
+"lng": 76.051848,
+"name": "Government Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037626",
+"lat": 14.497197,
+"lng": 76.118511,
+"name": "Primary Health Centre",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037631",
+"lat": 14.48268,
+"lng": 76.024929,
+"name": "Primary Health Center",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037633",
+"lat": 14.475534,
+"lng": 75.90588,
+"name": "Esi Dispensary City",
+"amenity": "hospital",
+"healthcare": "hospital",
+"healthcare:speciality": "general",
+"operator": "Employees' State Insurance",
+"operator:type": "public",
+"emergency": "no",
+"addr:street": "Devaraj Urs Layout B Block",
+"addr:city": "Davanagere",
+"addr:postcode": "577006"
+},
+{
+"osm": "node/8188037637",
+"lat": 14.469167,
+"lng": 75.922553,
+"name": "City Hospital",
+"amenity": "hospital",
+"healthcare:speciality": "general",
+"addr:street": "Davangere, Karnataka, India",
+"addr:city": "Davanagere",
+"addr:postcode": "577528"
+},
+{
+"osm": "node/8188037648",
+"lat": 14.458182,
+"lng": 75.903208,
+"name": "Sanjeevini Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037653",
+"lat": 14.455962,
+"lng": 75.917673,
+"name": "Bapuji Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "node/8188037660",
+"lat": 14.450741,
+"lng": 75.915577,
+"name": "Aroma Naturopathy & Ayurveda Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "way/133125087",
+"lat": 14.455348,
+"lng": 75.91737,
+"name": "Bapuji Hospital",
+"amenity": "hospital",
+"emergency": "yes"
+},
+{
+"osm": "way/1574205416",
+"lat": 14.452366,
+"lng": 75.927527,
+"name": "ESI Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"operator": "Employees' State Insurance",
+"operator:type": "public",
+"addr:street": "ESI Hospital Road",
+"addr:city": "Davanagere",
+"addr:postcode": "577008"
+},
+{
+"osm": "way/171518644",
+"lat": 14.429921,
+"lng": 75.943582,
+"name": "SS Medical College & Hospital",
+"amenity": "hospital",
+"emergency": "yes"
+},
+{
+"osm": "way/238056038",
+"lat": 14.455427,
+"lng": 75.916162,
+"name": "Bapuji Children and Outpatient Hospital",
+"amenity": "hospital"
+},
+{
+"osm": "way/238359463",
+"lat": 14.456986,
+"lng": 75.91562,
+"name": "Chigateri Government District Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"healthcare:speciality": "general;psychiatry;paediatrics;dentistry;ophthalmology;orthodontics;emergency;orthopaedics;gynaecology;dermatology;radiology;intensive;surgery;cardiology;community;maternity;vaccination;internal",
+"operator": "Karnataka Government Health Department",
+"operator:type": "government",
+"emergency": "yes",
+"addr:postcode": "577004"
+},
+{
+"osm": "way/255992728",
+"lat": 14.457491,
+"lng": 75.917357,
+"name": "OBG & Paediatrics Block",
+"amenity": "hospital",
+"operator": "Karantaka Government",
+"emergency": "yes",
+"addr:street": "Shamanur Road",
+"addr:city": "Davanagere",
+"addr:postcode": "577004"
+},
+{
+"osm": "way/257908072",
+"lat": 14.470273,
+"lng": 75.922313,
+"name": "Women & Children Hospital",
+"amenity": "hospital",
+"healthcare": "hospital",
+"emergency": "yes",
+"addr:street": "Islam Pete",
+"addr:city": "Davanagere",
+"addr:postcode": "577001"
+},
+{
+"osm": "way/606434746",
+"lat": 14.45593,
+"lng": 75.909216,
+"name": "Sukshema Hospital",
+"amenity": "hospital",
+"addr:street": "Shamanur Road",
+"addr:city": "Davanagere",
+"addr:postcode": "577004"
+},
+{
+"osm": "way/622566690",
+"lat": 14.456885,
+"lng": 75.908684,
+"name": "Ashraya Hospital",
+"amenity": "hospital",
+"addr:city": "Davanagere",
+"addr:postcode": "577004"
 }
 ]
 }
