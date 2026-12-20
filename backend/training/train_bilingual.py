@@ -1,6 +1,7 @@
 """Run from the repository root with PYTHONPATH=backend."""
 import csv
 import json
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -18,9 +19,31 @@ def samples(filename):
                 yield lang, row[lang], row["topic"]
 
 
+def short_examples(train):
+    """Drop filler by retaining only recurrent, topic-specific words."""
+    counts = defaultdict(Counter)
+    for lang, text, topic in train:
+        for word in set(text.lower().split()):
+            counts[lang, word][topic] += 1
+    # Restrict augmentation to symptom words. Common filler and anatomical
+    # locations like "face" do not establish a skin complaint on their own.
+    anchors = set(("आँख आँखों आंख आंखों खाँसी खांसी घुटना घुटने घुटनों चकत्ते त्वचा दाने पेट "
+                   "बलगम बुखार बुख़ार सिरदर्द मुंहासे खुजली फुंसियां कनपटी "
+                   "aankh aankhon ankh ankhon balgam bukhaar bukhar daane ghutna ghutne "
+                   "ghutno khaansi khansi khaasi pait pet skin khujli sirdard muhase pimples").split())
+    for (lang, word), votes in sorted(counts.items()):
+        if len(votes) == 1 and word in anchors:
+            topic = next(iter(votes))
+            if topic != "other":
+                yield lang, word, topic
+
+
 def main():
     train = list(samples("bilingual.tsv"))
-    test = list(samples("eval_bilingual.tsv"))
+    extra = list(short_examples(train))
+    print("Short examples", len(extra))
+    train.extend(extra)
+    test = list(samples("eval_bilingual.tsv")) + list(samples("eval_short.tsv"))
     assert not {x for _, x, _ in train} & {x for _, x, _ in test}
     vec = TfidfVectorizer(analyzer=bilingual.features)
     matrix = vec.fit_transform([x for _, x, _ in train])

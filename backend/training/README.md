@@ -39,12 +39,14 @@ python -m pytest backend/tests/test_assistant_chat.py
 ```
 
 The script fits TF-IDF logistic regression on whole words and four-character
-fragments in 80 Hindi and 80 Hinglish examples. It exports the vocabulary,
+fragments in 80 Hindi and 80 Hinglish examples, augmented with 40
+single-word examples extracted from the training texts. It exports the vocabulary,
 IDF and coefficients to `backend/app/ml/bilingual_weights.json` and evaluates
-the runtime predictor on `eval_bilingual.tsv`. For each language there are
-21 symptom descriptions and three nonspecific examples. At a 0.60 threshold,
-the classifier returned the intended topic for 15 Hindi and 12 Hinglish
-symptom examples, abstaining on all other inputs in this set. These tiny
+the runtime predictor on `eval_bilingual.tsv` and `eval_short.tsv`. Together
+each language has 35 symptom descriptions and nine nonspecific examples.
+At a 0.60 threshold, the classifier returned the intended topic for 30
+Hindi and 28 Hinglish examples, up from 25 in each language before
+augmentation. It abstained on the remaining inputs. These tiny
 sets share vocabulary and authorship. They cannot establish performance
 with real patients or unfamiliar dialects.
 
