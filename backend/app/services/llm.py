@@ -1,0 +1,230 @@
+"""Multi-provider LLM layer with cross-checking.
+
+Free providers (Gemini, Groq, OpenRouter) are called through their OpenAI-compatible chat endpoints;
+Claude is optional if a key is present. Nothing here is trusted on its own:
+
+- every output is validated locally (schema enums, numbers and quotes must be grounded in the input);
+- two extractors run in parallel and vote field by field, with the rule engine as a free third voter;
+- a judge model is asked only when votes are split, and may only *pick* one of the candidates;
+- any error, timeout, quota hit or invalid JSON counts as that model abstaining.
+
+Personal identifiers are scrubbed before text leaves the server, because free tiers may use prompts
+for training.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+from collections import Counter, OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable
+
+import httpx
+
+from ..config import settings
+
+log = logging.getLogger(__name__)
+
+ENDPOINTS = {
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "groq": "https://api.groq.com/openai/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+}
+MAX_INPUT_CHARS = {"groq": 6000}  # Groq's free tier allows ~8K tokens per minute
+
+_pool = ThreadPoolExecutor(max_workers=6)
+_cache: OrderedDict[str, Any] = OrderedDict()
+
+
+# ---------------------------------------------------------------- configuration
+
+def _key(name: str) -> str | None:
+    return {"gemini": settings.gemini_api_key, "groq": settings.groq_api_key,
+            "openrouter": settings.openrouter_api_key, "claude": settings.anthropic_api_key}.get(name)
+
+
+def _model(name: str) -> str:
+    return {"gemini": settings.gemini_model, "groq": settings.groq_model,
+            "openrouter": settings.openrouter_model, "claude": settings.llm_model}[name]
+
+
+def configured(names: str) -> list[str]:
+    if not settings.use_llm:
+        return []
+    return [n.strip() for n in names.split(",") if n.strip() and _key(n.strip())]
+
+
+def extractors() -> list[str]:
+    return configured(settings.llm_extractors)
+
+
+def judge_provider() -> str | None:
+    judges = [j for j in configured(settings.llm_judge) if j not in extractors()[:2]] or configured(settings.llm_judge)
+    return judges[0] if judges else None
+
+
+# ---------------------------------------------------------------- privacy
+
+_SCRUB = [
+    (re.compile(r"^\s*(patient|name|mobile|phone|contact|address|aadhaa?r|abha|uhid|mr\.?\s*no)\b.*$", re.I | re.M), "[personal details removed]"),
+    (re.compile(r"(?:\+?91[\s-]?)?\b[6-9]\d{9}\b"), "[phone]"),
+    (re.compile(r"\b\d{4}\s?\d{4}\s?\d{4}\b"), "[id]"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[email]"),
+]
+
+
+def scrub(text: str) -> str:
+    for rx, repl in _SCRUB:
+        text = rx.sub(repl, text)
+    return text
+
+
+# ---------------------------------------------------------------- one call
+
+def call_json(provider: str, system: str, user: str, schema: dict | None = None, max_tokens: int = 1500) -> dict | None:
+    """One JSON-mode call. Returns None on any failure (the caller treats it as an abstention)."""
+    user = scrub(user)[: MAX_INPUT_CHARS.get(provider, 20000)]
+    ck = hashlib.sha256(json.dumps([provider, _model(provider), system, user]).encode()).hexdigest()
+    if ck in _cache:
+        _cache.move_to_end(ck)
+        return _cache[ck]
+
+    out = _claude(system, user, schema, max_tokens) if provider == "claude" else _openai_compat(provider, system, user, schema, max_tokens)
+    if out is not None:
+        _cache[ck] = out
+        if len(_cache) > 512:
+            _cache.popitem(last=False)
+    return out
+
+
+def _openai_compat(provider: str, system: str, user: str, schema: dict | None, max_tokens: int) -> dict | None:
+    sys_msg = system + "\n\nReply with a single JSON object and nothing else."
+    if schema:
+        sys_msg += " It must match this JSON Schema:\n" + json.dumps(schema, ensure_ascii=False)
+    body = {
+        "model": _model(provider),
+        "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user}],
+        "response_format": {"type": "json_object"},
+        "temperature": 0,
+        "max_tokens": max_tokens,
+    }
+    headers = {"Authorization": f"Bearer {_key(provider)}"}
+    if provider == "openrouter":
+        headers["X-Title"] = "Sehat Saathi (hackathon demo)"
+    try:
+        r = httpx.post(f"{ENDPOINTS[provider]}/chat/completions", json=body, headers=headers, timeout=settings.llm_timeout)
+        if r.status_code != 200:
+            log.warning("%s returned %s: %s", provider, r.status_code, r.text[:200])
+            return None
+        content = r.json()["choices"][0]["message"].get("content") or ""
+    except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+        log.warning("%s call failed: %s", provider, e)
+        return None
+    return _parse_json(content)
+
+
+def _claude(system: str, user: str, schema: dict | None, max_tokens: int) -> dict | None:
+    from .assistant import claude_json  # optional paid provider, kept for completeness
+    return claude_json(system, [{"role": "user", "content": user}], schema or {"type": "object"}, max_tokens=max_tokens)
+
+
+def _parse_json(text: str) -> dict | None:
+    text = text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    try:
+        val = json.loads(text)
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", text, re.S)
+        if not m:
+            return None
+        try:
+            val = json.loads(m.group(0))
+        except json.JSONDecodeError:
+            return None
+    return val if isinstance(val, dict) else None
+
+
+def call_many(providers: list[str], system: str, user: str, schema: dict | None = None,
+              max_tokens: int = 1500) -> dict[str, dict | None]:
+    futures = {p: _pool.submit(call_json, p, system, user, schema, max_tokens) for p in providers}
+    out = {}
+    for p, f in futures.items():
+        try:
+            out[p] = f.result(timeout=settings.llm_timeout + 2)
+        except Exception as e:  # timeout or unexpected error: abstain
+            log.warning("%s abstained: %s", p, e)
+            out[p] = None
+    return out
+
+
+# ---------------------------------------------------------------- voting
+
+def vote(candidates: dict[str, Any], norm: Callable[[Any], Any] = lambda v: v) -> tuple[Any, list[str], bool]:
+    """Majority vote over non-None candidates. Returns (value, supporters, decisive)."""
+    present = {k: v for k, v in candidates.items() if v is not None}
+    if not present:
+        return None, [], True
+    counts = Counter(norm(v) for v in present.values())
+    (top, n), *rest = counts.most_common()
+    decisive = not rest or n > rest[0][1]
+    supporters = [k for k, v in present.items() if norm(v) == top]
+    value = next(v for v in present.values() if norm(v) == top)
+    return value, supporters, decisive
+
+
+def judge(question: str, text: str, options: list[Any]) -> int | None:
+    """Ask the judge model to pick one option by index. It cannot introduce a new value."""
+    jp = judge_provider()
+    if not jp or len(options) < 2:
+        return None
+    system = ("You check information extracted from a user's message. Pick which option is correct according to "
+              "the message alone. If none is clearly supported, choose the option that is null. "
+              'Return {"choice": <index>, "reason": "<short>"}.')
+    user = f"Message:\n{text}\n\nQuestion: {question}\nOptions:\n" + "\n".join(
+        f"{i}: {json.dumps(o, ensure_ascii=False)}" for i, o in enumerate(options))
+    res = call_json(jp, system, user, None, 300)
+    try:
+        idx = int(res["choice"]) if res else None
+    except (KeyError, TypeError, ValueError):
+        return None
+    return idx if idx is not None and 0 <= idx < len(options) else None
+
+
+def numbers_in(text: str) -> set[int]:
+    """Every rupee amount the text could mean: 30 हजार → 30000, 2.5 lakh → 250000."""
+    vals: set[int] = set()
+    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(k\b|thousand|हजार|हज़ार|hazaa?r|hajar|lakh|lac|लाख)?", text, re.I):
+        try:
+            n = float(m.group(1).replace(",", ""))
+        except ValueError:
+            continue
+        unit = (m.group(2) or "").lower()
+        mult = 1000 if unit in ("k", "thousand", "हजार", "हज़ार", "hazar", "hazaar", "hajar") else 100000 if unit else 1
+        vals.update({round(n * mult), round(n)})
+    return vals
+
+
+def grounded_quote(evidence: str, text: str) -> bool:
+    if not evidence:
+        return False
+    norm = lambda s: re.sub(r"\s+", " ", s).strip().lower()
+    return norm(evidence)[:60] in norm(text)
+
+
+# ---------------------------------------------------------------- health check
+
+def status() -> list[dict]:
+    rows = []
+    names = list(dict.fromkeys([*settings.llm_extractors.split(","), *settings.llm_judge.split(",")]))
+    for n in [x.strip() for x in names if x.strip()]:
+        row = {"provider": n, "model": _model(n), "configured": bool(_key(n)) and settings.use_llm,
+               "role": "extractor" if n in extractors() else "judge" if n == judge_provider() else "unused"}
+        if row["configured"]:
+            res = call_json(n, "Health check.", 'Return {"ok": true}.', None, 50)
+            row["ok"] = bool(res and res.get("ok"))
+        rows.append(row)
+    return rows
