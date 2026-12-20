@@ -32,6 +32,7 @@ ENDPOINTS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "groq": "https://api.groq.com/openai/v1",
     "openrouter": "https://openrouter.ai/api/v1",
+    "nvidia": "https://integrate.api.nvidia.com/v1",  # build.nvidia.com free trial: ~40 requests/min, prototyping only
 }
 MAX_INPUT_CHARS = {"groq": 6000}  # Groq's free tier allows ~8K tokens per minute
 
@@ -43,12 +44,12 @@ _cache: OrderedDict[str, Any] = OrderedDict()
 
 def _key(name: str) -> str | None:
     return {"gemini": settings.gemini_api_key, "groq": settings.groq_api_key,
-            "openrouter": settings.openrouter_api_key, "claude": settings.anthropic_api_key}.get(name)
+            "openrouter": settings.openrouter_api_key, "nvidia": settings.nvidia_api_key, "claude": settings.anthropic_api_key}.get(name)
 
 
 def _model(name: str) -> str:
     return {"gemini": settings.gemini_model, "groq": settings.groq_model,
-            "openrouter": settings.openrouter_model, "claude": settings.llm_model}[name]
+            "openrouter": settings.openrouter_model, "nvidia": settings.nvidia_model, "claude": settings.llm_model}[name]
 
 
 def configured(names: str) -> list[str]:
@@ -107,10 +108,11 @@ def _openai_compat(provider: str, system: str, user: str, schema: dict | None, m
     body = {
         "model": _model(provider),
         "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user}],
-        "response_format": {"type": "json_object"},
         "temperature": 0,
         "max_tokens": max_tokens,
     }
+    if provider != "nvidia":  # not every NVIDIA-hosted model accepts JSON mode; _parse_json copes with plain text
+        body["response_format"] = {"type": "json_object"}
     headers = {"Authorization": f"Bearer {_key(provider)}"}
     if provider == "openrouter":
         headers["X-Title"] = "Sehat Saathi (hackathon demo)"

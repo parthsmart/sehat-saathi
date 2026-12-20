@@ -18,9 +18,11 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
     openrouter_api_key: str | None = None
     openrouter_model: str = "openrouter/free"
+    nvidia_api_key: str | None = None  # build.nvidia.com, free trial (prototyping use only)
+    nvidia_model: str = "meta/llama-3.3-70b-instruct"
     anthropic_api_key: str | None = None  # optional, paid
     llm_extractors: str = "gemini,groq"  # these run in parallel and vote
-    llm_judge: str = "openrouter,groq,gemini"  # first configured one not already extracting breaks ties
+    llm_judge: str = "openrouter,nvidia,groq,gemini"  # first configured one not already extracting breaks ties
     llm_timeout: float = 10.0
     cors_origins: str = "http://localhost:3000"
     model_dir: Path = BASE_DIR / "artifacts"
