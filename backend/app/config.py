@@ -47,6 +47,6 @@ DISCLAIMER_HI = (
     "आपातकाल में 108 या 112 पर कॉल करें।"
 )
 COST_LABEL = (
-    "Indicative estimate based on synthetic data modelled on public rate lists "
-    "(e.g. PM-JAY / CGHS package rates). Actual bills vary."
+    "Indicative estimate from our cost model. Facilities are real (OpenStreetMap); their package prices "
+    "are modelled on public rate lists (PM-JAY / CGHS), not published by the hospitals. Actual bills vary."
 )

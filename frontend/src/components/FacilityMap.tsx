@@ -43,7 +43,7 @@ export default function FacilityMap({ center, facilities, onSelect }: {
           pathOptions={{ color: COLORS[f.category] ?? "#0f8a6f", fillOpacity: 0.7 }}
           eventHandlers={{ click: () => onSelect?.(f) }}>
           <Popup>
-            <b>{f.name}</b><br />{f.category} {f.facility_type} · ★ {f.rating}
+            <b>{f.name}</b><br />{f.category} {f.facility_type}{f.rating != null && <> · ★ {f.rating}</>}
             {f.price != null && <><br />Price: {inr(f.price)}</>}
           </Popup>
         </CircleMarker>

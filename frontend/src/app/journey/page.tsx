@@ -8,6 +8,7 @@ import {
 import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
+import { PmjayCard, type Pmjay } from "@/components/PmjayCard";
 import {
   BudgetBar, budgetStatus, ConfidenceTag, EmptyState, ErrorState, Range, Sheet, Skeleton, StatusBadge, VoiceButton,
   type BudgetStatus,
@@ -15,7 +16,7 @@ import {
 
 type Item = { key: string; label: string; label_hi: string; amount: number };
 type Option = {
-  id: number; name: string; city: string; category: string; distance_km: number; rating: number; nabh: boolean;
+  id: number; name: string; city: string; category: string; distance_km: number; rating: number | null; nabh: boolean;
   emergency_24x7: boolean; accepts_pmjay: boolean; wait_days: number; items: Item[]; procedure_price: number;
   medical_total: number; non_medical_total: number; total: number; total_range: { low: number; high: number };
   visits: number; nights_away: number; score: number; rank: number; score_parts: Record<string, number>;
@@ -25,6 +26,7 @@ type Option = {
 type Result = {
   procedure: { code: string; name: string; name_hi: string; specialty: string; follow_ups: number };
   results: Option[];
+  pmjay?: Pmjay | null;
   insight: null | { type: string; text: string; text_hi: string; cheapest_procedure_id?: number; cheapest_total_id?: number };
   assumptions: { transport_label: string; rate_per_km: number; rate_basis: string; outstation_km: number;
     lodging_per_night: number; food_per_day: number; note: string };
@@ -407,6 +409,7 @@ export default function Journey() {
               )}
 
               <CostComposition option={rec} />
+              {res?.pmjay && <div className="mt-5"><PmjayCard p={res.pmjay} /></div>}
 
               <div className="mt-5 grid gap-5 border-t border-line pt-5 md:grid-cols-2">
                 <div>

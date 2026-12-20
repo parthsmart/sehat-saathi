@@ -2,12 +2,13 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, LocateFixed, MapPin, Phone, SlidersHorizontal, Star, X } from "lucide-react";
+import { AlertTriangle, ExternalLink, LocateFixed, MapPin, Phone, SlidersHorizontal, X } from "lucide-react";
 import { api, Facility, inr } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { EmptyState, ErrorState, Range, Sheet, Skeleton } from "@/components/ui";
 import { DoctorList, todayKey, WEEK, type DoctorHit } from "@/components/DoctorList";
+import { osmUrl, Rating, SourceChip, type Sourced } from "@/components/SourceChip";
 
 const FacilityMap = dynamic(() => import("@/components/FacilityMap"), { ssr: false, loading: () => <div className="skeleton h-[420px] rounded-2xl" /> });
 
@@ -15,7 +16,7 @@ const SPECIALTIES = ["General Medicine", "Cardiology", "Orthopedics", "Obstetric
   "Ophthalmology", "Dermatology", "Neurology", "Gastroenterology", "Urology", "Nephrology", "Oncology", "Pulmonology",
   "Psychiatry", "General Surgery", "Endocrinology", "Dentistry"];
 
-type Detail = Facility & {
+type Detail = Facility & Sourced & {
   doctors: { id: number; name: string; specialty: string; experience_years: number; consultation_fee: number }[];
   prices: { code: string; name: string; price: number }[];
 };
@@ -271,7 +272,8 @@ export default function Discover() {
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px]">
                           <span className="chip-gray">{t(`c.cat.${r.category}` as TKey)}</span>
-                          <span className="inline-flex items-center gap-0.5 text-sub"><Star size={12} aria-hidden className="fill-amber-400 text-amber-400" />{r.rating}</span>
+                          <SourceChip f={r as Facility & Sourced} />
+                          <Rating value={r.rating} />
                           {r.emergency_24x7 && <span className="chip bg-bad-bg text-bad">24×7</span>}
                           {r.accepts_pmjay && <span className="chip">PM-JAY</span>}
                           {r.nabh && <span className="chip">NABH</span>}
@@ -297,8 +299,16 @@ export default function Discover() {
                 <button className="icon-btn" onClick={() => setSelected(null)} aria-label={t("c.close")}><X size={19} aria-hidden /></button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <a href={`tel:${selected.phone}`} className="btn"><Phone size={17} aria-hidden />{t("d.call")}</a>
+                {selected.phone
+                  ? <a href={`tel:${selected.phone}`} className="btn"><Phone size={17} aria-hidden />{t("d.call")}</a>
+                  : <span className="chip-gray self-center">{t("src.noPhone")}</span>}
                 <Link href={`/compare?city=${encodeURIComponent(selected.city)}`} className="btn-ghost">{t("d.compare")}</Link>
+                {osmUrl(selected.osm_id) && <a href={osmUrl(selected.osm_id)!} target="_blank" rel="noopener noreferrer" className="btn-ghost">{t("src.map")}<ExternalLink size={15} aria-hidden /></a>}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+                <SourceChip f={selected} />
+                <Rating value={selected.rating} />
+                {!!selected.beds && <span className="chip-gray">{t("src.beds", { n: selected.beds })}</span>}
               </div>
               <dl className="mt-4 space-y-2 text-[14px]">
                 <div><dt className="inline font-semibold text-ink">{t("d.specialties")}: </dt><dd className="inline text-body">{selected.specialties.join(", ")}</dd></div>
@@ -307,6 +317,7 @@ export default function Discover() {
               <div className="mt-5 grid gap-6 md:grid-cols-2">
                 <div>
                   <h3 className="section-title">{t("d.doctors")}</h3>
+                  <p className="hint mt-1">{t("src.sampleDocs")}</p>
                   <ul className="mt-2 divide-y divide-line text-[14px]">
                     {selected.doctors.map((d) => (
                       <li key={d.id} className="flex items-start justify-between gap-3 py-2.5">
@@ -318,6 +329,7 @@ export default function Discover() {
                 </div>
                 <div>
                   <h3 className="section-title">{t("d.prices")}</h3>
+                  <p className="hint mt-1">{t("src.estPrices")}</p>
                   <ul className="mt-2 max-h-72 divide-y divide-line overflow-y-auto text-[14px]">
                     {selected.prices.map((p) => (
                       <li key={p.code} className="flex justify-between gap-3 py-2.5"><span className="text-body">{p.name}</span><span className="num shrink-0 font-medium text-ink">{inr(p.price)}</span></li>

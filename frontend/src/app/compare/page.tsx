@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Plus, Scale, Star } from "lucide-react";
+import { Check, ChevronDown, Plus, Scale } from "lucide-react";
 import { api, inr, ROOMS } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { ConfidenceTag, EmptyState, ErrorState, Range, Skeleton } from "@/components/ui";
+import { Rating, SourceChip } from "@/components/SourceChip";
 
 type Hosp = {
-  id: number; rank: number; score: number; name: string; category: string; distance_km: number; rating: number; cost: number;
+  id: number; rank: number; score: number; name: string; category: string; distance_km: number; rating: number | null; source?: string; cost: number;
   ml_range: { low: number; high: number }; confidence: string; score_parts: Record<string, number>; reasons: string[];
 };
 type Res = {
@@ -132,7 +133,7 @@ export default function Compare() {
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-sub">
                           <span>{t(`c.cat.${h.category}` as TKey)}</span><span aria-hidden>·</span>
                           <span className="num">{h.distance_km} km</span><span aria-hidden>·</span>
-                          <span className="inline-flex items-center gap-0.5"><Star size={12} aria-hidden className="fill-amber-400 text-amber-400" />{h.rating}</span>
+                          <SourceChip f={h} /><Rating value={h.rating} />
                         </p>
                       </div>
                       {rec && <span className="chip shrink-0">{t("cmp.recommended")}</span>}

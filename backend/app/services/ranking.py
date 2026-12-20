@@ -13,6 +13,15 @@ def _norm(values: list[float], invert: bool = False) -> list[float]:
     return [1 - o for o in out] if invert else out
 
 
+def quality_signal(c: dict) -> float:
+    """0..5. Uses the rating where one exists; real (OpenStreetMap) facilities have none, so for them
+    we use only verifiable facts: 24x7 emergency, NABH accreditation and bed count."""
+    if c.get("rating") is not None:
+        return float(c["rating"])
+    beds = c.get("beds") or 0
+    return 2.5 + 1.0 * bool(c.get("emergency_24x7")) + 1.0 * bool(c.get("nabh")) + (0.5 if beds >= 100 else 0)
+
+
 def rank(candidates: list[dict], weights: dict[str, float] | None = None) -> list[dict]:
     """candidates need: cost, distance_km, rating, nabh. Adds score, score_parts, reasons, rank."""
     if not candidates:
@@ -24,7 +33,7 @@ def rank(candidates: list[dict], weights: dict[str, float] | None = None) -> lis
     parts = {
         "cost": _norm([c["cost"] for c in candidates], invert=True),
         "distance": _norm([c["distance_km"] for c in candidates], invert=True),
-        "quality": _norm([c["rating"] for c in candidates]),
+        "quality": _norm([quality_signal(c) for c in candidates]),
         "accreditation": [1.0 if c["nabh"] else 0.0 for c in candidates],
     }
     cheapest = min(c["cost"] for c in candidates)
@@ -43,7 +52,8 @@ def rank(candidates: list[dict], weights: dict[str, float] | None = None) -> lis
 def _explain(c: dict, sp: dict, cheapest: float) -> list[str]:
     reasons = []
     top = sorted(sp.items(), key=lambda kv: -kv[1])
-    labels = {"cost": "lower cost", "distance": "closer to you", "quality": "higher patient rating",
+    labels = {"cost": "lower cost", "distance": "closer to you",
+              "quality": "higher patient rating" if c.get("rating") is not None else "emergency care and size",
               "accreditation": "NABH accreditation"}
     strong = [labels[k] for k, v in top if v > 0.05][:2]
     if strong:
@@ -52,7 +62,7 @@ def _explain(c: dict, sp: dict, cheapest: float) -> list[str]:
         reasons.append("Lowest estimated cost among the options compared.")
     else:
         reasons.append(f"About ₹{int(c['cost'] - cheapest):,} more than the cheapest option.")
-    reasons.append(f"{c['distance_km']:.1f} km away · rated {c['rating']}/5.")
+    reasons.append(f"{c['distance_km']:.1f} km away" + (f" · rated {c['rating']}/5." if c.get("rating") is not None else "."))
     if c.get("accepts_pmjay"):
         reasons.append("Accepts Ayushman Bharat PM-JAY (eligible patients may be covered).")
     if c.get("emergency_24x7"):

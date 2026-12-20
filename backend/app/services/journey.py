@@ -19,6 +19,7 @@ from ..ml import cost_model
 from ..ml.cost_model import _room_effect
 from ..models import City, Doctor, Hospital, HospitalPrice, Procedure
 from .geo import haversine_km
+from .ranking import quality_signal
 
 # ₹ per km. Bus is per person, car/taxi per vehicle (fuel + driver/fare), synthetic but typical for 2026 UP/MP.
 TRANSPORT = {
@@ -104,6 +105,7 @@ def optimize(db: Session, procedure_code: str, lat: float | None = None, lng: fl
         "recommended": rec["id"],
         "recommended_within_budget": bool(within),
         "insight": _insight(candidates),
+        "pmjay": cost_model.pmjay_package(proc, rec["city_tier"]),
         "assumptions": _assumptions(transport, attendants, proc),
         "weights": {**DEFAULT_WEIGHTS, **(weights or {})},
         "label": COST_LABEL,
@@ -175,7 +177,7 @@ def _journey(db, model, proc, test_procs, h: Hospital, hp: HospitalPrice, d: flo
         "id": h.id, "name": h.name, "city": h.city.name, "category": h.category, "facility_type": h.facility_type,
         "lat": h.lat, "lng": h.lng, "address": h.address, "phone": h.phone, "rating": h.rating, "nabh": h.nabh,
         "emergency_24x7": h.emergency_24x7, "accepts_pmjay": h.accepts_pmjay, "wait_days": h.wait_days,
-        "distance_km": round(d, 1),
+        "beds": h.beds, "source": h.source, "city_tier": h.city.tier, "distance_km": round(d, 1),
         "items": items,
         "procedure_price": _r(procedure),
         "medical_total": medical,
@@ -196,7 +198,7 @@ def _score(cands: list[dict], w: dict[str, float]) -> None:
     afford = _norm([c["total"] for c in cands], invert=True)
     dist = _norm([c["distance_km"] for c in cands], invert=True)
     for i, c in enumerate(cands):
-        fac = 0.5 * (c["rating"] / 5) + 0.25 * c["nabh"] + 0.25 * c["emergency_24x7"]
+        fac = 0.5 * (quality_signal(c) / 5) + 0.25 * c["nabh"] + 0.25 * c["emergency_24x7"]
         avail = 1 - min(c["wait_days"], 60) / 60
         rel = 0.5 * c["data"]["confidence_score"] + 0.5 * c["data"]["freshness"]
         raw = {"affordability": afford[i], "distance": dist[i], "facilities": fac, "availability": avail,
@@ -243,7 +245,9 @@ def _reasons(rec: dict, cands: list[dict], budget: int | None) -> list[str]:
         rem = budget - rec["total"]
         out.append(f"₹{rem:,} left in your budget." if rem >= 0 else f"₹{-rem:,} over your budget.")
     out.append("No overnight stay needed." if not rec["nights_away"] else f"Attendant needs about {rec['nights_away']} nights nearby.")
-    out.append(f"Typical wait about {rec['wait_days']} days · rated {rec['rating']}/5" + (" · NABH accredited." if rec["nabh"] else "."))
+    out.append(f"Typical wait about {rec['wait_days']} days (estimate)"
+               + (f" · rated {rec['rating']}/5" if rec.get("rating") is not None else "")
+               + (" · NABH accredited." if rec["nabh"] else "."))
     if rec["accepts_pmjay"]:
         out.append("Lists Ayushman Bharat PM-JAY; check your eligibility on the official portal.")
     return out

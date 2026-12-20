@@ -201,7 +201,7 @@ function AssistantMeta({ meta }: { meta: Meta }) {
             {meta.nearest_emergency.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{h.name} · {h.distance_km} km</span>
-                <a href={`tel:${h.phone}`} className="inline-flex min-h-9 items-center gap-1 font-semibold underline"><Phone size={14} aria-hidden />{h.phone}</a>
+                <a href={`tel:${h.phone || "108"}`} className="inline-flex min-h-9 items-center gap-1 font-semibold underline"><Phone size={14} aria-hidden />{h.phone || "108"}</a>
               </li>
             ))}
           </ul>

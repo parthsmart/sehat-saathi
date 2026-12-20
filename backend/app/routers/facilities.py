@@ -14,6 +14,7 @@ def hospital_dict(h: Hospital, distance: float | None = None, price: int | None 
         "lat": h.lat, "lng": h.lng, "address": h.address, "phone": h.phone, "rating": h.rating, "beds": h.beds,
         "nabh": h.nabh, "emergency_24x7": h.emergency_24x7, "accepts_pmjay": h.accepts_pmjay, "wait_days": h.wait_days,
         "specialties": h.specialties, "services": h.services,
+        "source": h.source, "osm_id": h.osm_id,
         "distance_km": round(distance, 2) if distance is not None else None,
         "price": price,
     }
@@ -27,7 +28,8 @@ def cities(db: Session = Depends(get_db)):
 
 @router.get("/procedures")
 def procedures(db: Session = Depends(get_db)):
-    return [{"code": p.code, "name": p.name, "name_hi": p.name_hi, "category": p.category, "specialty": p.specialty}
+    return [{"code": p.code, "name": p.name, "name_hi": p.name_hi, "category": p.category, "specialty": p.specialty,
+             "pmjay": p.pmjay}
             for p in db.query(Procedure).order_by(Procedure.category, Procedure.name)]
 
 
@@ -76,7 +78,7 @@ def search_facilities(
 
     key = {"distance": lambda x: x["distance_km"] if x["distance_km"] is not None else 0,
            "price": lambda x: x["price"] if x["price"] is not None else 10**9,
-           "rating": lambda x: -x["rating"]}[sort]
+           "rating": lambda x: -(x["rating"] or 0)}[sort]
     out.sort(key=key)
     return {"count": len(out), "results": out[:limit]}
 

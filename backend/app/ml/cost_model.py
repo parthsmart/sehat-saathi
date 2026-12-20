@@ -138,6 +138,17 @@ def _round(x: float) -> int:
     return int(round(x / 100.0) * 100) if x >= 1000 else int(round(x / 10.0) * 10)
 
 
+def pmjay_package(proc: Procedure, city_tier: int) -> dict | None:
+    """The official PM-JAY package rate for this city's tier (real government data), or None."""
+    if not proc.pmjay:
+        return None
+    pk = proc.pmjay
+    rate = pk["rates"].get(str(city_tier)) or pk["rates"]["2"]
+    return {"code": pk["code"], "name": pk["name"], "city_tier": city_tier, "rate": rate,
+            "implant": pk.get("implant"), "implant_note": pk.get("implant_note") or "",
+            "total": rate + (pk.get("implant") or 0), "source": pk["source"], "url": pk["url"]}
+
+
 def estimate(db: Session, procedure_code: str, city: str | None = None, city_tier: int = 2,
              hospital_category: str = "private", room: str = "general", nabh: bool = False,
              age_band: str = "18-40", comorbid: bool = False, include_extras: bool = True) -> dict:
@@ -192,6 +203,7 @@ def estimate(db: Session, procedure_code: str, city: str | None = None, city_tie
         "additional_expenses": extras,
         "total_with_likely_extras": {"low": _round(p["p10"]) + extras_total, "typical": _round(p["p50"]) + extras_total,
                                      "high": _round(p["p90"]) + extras_total},
+        "pmjay": pmjay_package(proc, city_tier),
         "data_source": {"label": COST_LABEL, "procedure_reference": proc.source,
                         "model": "Gradient-boosted quantile regression (P10/P50/P90)", "model_metrics": model.metrics},
         "indicative": True,

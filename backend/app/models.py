@@ -27,7 +27,7 @@ class Hospital(Base):
     lng: Mapped[float] = mapped_column(Float)
     address: Mapped[str] = mapped_column(String(255), default="")
     phone: Mapped[str] = mapped_column(String(30), default="")
-    rating: Mapped[float] = mapped_column(Float, default=4.0)
+    rating: Mapped[float | None] = mapped_column(Float, nullable=True)  # None = no rating (real facilities)
     beds: Mapped[int] = mapped_column(Integer, default=50)
     nabh: Mapped[bool] = mapped_column(Boolean, default=False)
     emergency_24x7: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -35,6 +35,9 @@ class Hospital(Base):
     wait_days: Mapped[int] = mapped_column(Integer, default=3)  # typical wait for a planned procedure (synthetic)
     specialties: Mapped[list] = mapped_column(JSON, default=list)
     services: Mapped[list] = mapped_column(JSON, default=list)
+    # Where the facility comes from: "osm" (a real place from OpenStreetMap) or "synthetic"
+    source: Mapped[str] = mapped_column(String(20), default="synthetic")
+    osm_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     city: Mapped[City] = relationship()
     doctors: Mapped[list["Doctor"]] = relationship(back_populates="hospital")
@@ -67,6 +70,8 @@ class Procedure(Base):
     pre_tests: Mapped[list] = mapped_column(JSON, default=list)
     follow_ups: Mapped[int] = mapped_column(Integer, default=0)
     source: Mapped[str] = mapped_column(String(160), default="Synthetic, modelled on PM-JAY HBP 2.0 ranges")
+    # Official PM-JAY package (real government rates), when one maps to this procedure
+    pmjay: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class HospitalPrice(Base):

@@ -60,7 +60,7 @@ export function DoctorList({ items, onHospital, highlightDay }: {
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <a href={`tel:${d.hospital.phone}`} className="btn-ghost min-h-10 px-3 text-[13.5px]"><Phone size={15} aria-hidden />{t("d.callBook")}</a>
+            {d.hospital.phone && <a href={`tel:${d.hospital.phone}`} className="btn-ghost min-h-10 px-3 text-[13.5px]"><Phone size={15} aria-hidden />{t("d.callBook")}</a>}
             <button type="button" className="btn-quiet min-h-10 px-3 text-[13.5px]" onClick={() => onHospital(d.hospital.id)}>{t("d.viewHosp")}</button>
           </div>
         </li>

@@ -8,7 +8,19 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 - **Know the real cost before you go:** an ML estimate with a range and confidence, the whole journey (tests, medicines, follow-ups, travel and stay), and a hospital comparison ranked by your priorities.
 - **Don't get surprised by the bill:** scan a quotation to see what is included, what will cost extra and which warning signs to watch for, plus the questions to ask before paying an advance.
 
-> All hospitals, doctors, prices and ratings are **synthetic demo data** modelled on public PM-JAY and CGHS rate ranges. The assistant gives guidance, never a diagnosis.
+> **What is real and what is not.** Hospitals, clinics and labs are **real places from OpenStreetMap**: their names, locations and, where mapped, phone, beds and 24×7 emergency. Government **PM-JAY package rates are official** (HBP 2022). A hospital's own package prices, doctor profiles and waiting times are not published anywhere, so the app shows **model estimates and sample profiles, labelled as such**, and invents no star ratings for real hospitals. The assistant gives guidance, never a diagnosis.
+
+## Data sources
+
+| Data | Source | Real? |
+|---|---|---|
+| Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
+| Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
+| City coordinates and tiers | Public | Yes |
+| Hospital package prices, doctor names, fees and OPD days, waiting times | Not published; modelled on PM-JAY / CGHS ranges | No: labelled "estimate" or "sample" in the app |
+| Bills the cost model trains on | Simulated from the above | No |
+
+A government facility is assumed to accept PM-JAY; private empanelment is not public in bulk, so the app tells users to check on the official portal. Where OpenStreetMap has fewer than 6 hospitals in a city, the app adds facilities named "(sample)".
 
 ---
 
@@ -31,13 +43,13 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 ## How the AI works, and why you can trust it
 
 **1. Our own ML model sets the prices, not a chatbot.**
-Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) are trained on about 38,600 synthetic bills. On held-out data:
+Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) are trained on about 123,000 simulated bills across the 827 real facilities. On held-out data:
 
 | Metric | Sehat Saathi model | Simple baseline |
 |---|---|---|
-| Median error | **10.8%** | 34.8% |
-| Mean absolute error | **₹4,883** | ₹19,293 |
-| Real bills inside the P10–P90 range | 78% | – |
+| Median error | **11.2%** | 24.1% |
+| Mean absolute error | **₹4,484** | ₹15,471 |
+| Bills inside the P10–P90 range | 79% | – |
 
 **2. Free language models check each other.**
 Language models only read and classify text: symptoms, quotations and reports. They never set a price.
@@ -65,7 +77,7 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-The first start seeds the synthetic data (20 cities, 248 facilities, 1,831 doctors, 34 procedures) and trains the cost model, in about 10–30 seconds. API docs are at http://localhost:8000/docs.
+The first start builds the database from the OpenStreetMap snapshot (20 cities, 827 real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
 
 **AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 
@@ -105,7 +117,7 @@ AI         Gemini, Groq, OpenRouter, NVIDIA (free tiers), cross-checked by vote,
 
 ## Known limits (before real-world use)
 
-- **Data:** synthetic. Real use needs hospital-published rates (for example PM-JAY HBP packages) and real bill data.
+- **Data:** facilities and PM-JAY rates are real; hospital prices, doctors and the training bills are not. Real use needs hospital-published rates, an empanelment feed and real (anonymised) bill data. OpenStreetMap coverage is uneven, and some mapped places may have closed.
 - **Auth:** the `X-User-Id` and `X-Role` headers are placeholders for real authentication (JWT, Supabase or similar).
 - **Database:** SQLite with Python distance maths. Production would use Postgres + PostGIS.
 - **Free AI tiers** have rate limits and may use prompts for training, which is why identifiers are scrubbed first.

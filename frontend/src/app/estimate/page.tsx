@@ -6,6 +6,7 @@ import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { ConfidenceTag, ErrorState, Skeleton } from "@/components/ui";
+import { PmjayCard, type Pmjay } from "@/components/PmjayCard";
 
 type Est = {
   procedure: { code: string; name: string; name_hi: string; specialty: string; typical_stay_days: number };
@@ -14,6 +15,7 @@ type Est = {
   confidence: { level: string; training_samples: number };
   breakdown: { head: string; amount: number; share: number }[];
   additional_expenses: { item: string; amount: number; likelihood: string }[];
+  pmjay: Pmjay | null;
   data_source: { label: string; model: string; model_metrics: { median_mape: number; interval_coverage_p10_p90: number } };
 };
 type Cats = { by_category: { hospital_category: string; low: number; typical: number; high: number }[] };
@@ -132,6 +134,8 @@ export default function Estimate() {
                   <Link href={`/compare?code=${form.procedure_code}&city=${form.city}`} className="btn-ghost"><Scale size={17} aria-hidden />{t("e.compare")}</Link>
                 </div>
               </section>
+
+              {res.pmjay && <PmjayCard p={res.pmjay} compareTo={["private", "corporate"].includes(form.hospital_category) ? res.estimate.typical : undefined} />}
 
               <div className="grid gap-6 md:grid-cols-2">
                 <section className="card">

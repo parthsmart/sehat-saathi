@@ -1,7 +1,8 @@
 """Reference tables used to generate synthetic data.
 
-All numbers are synthetic, chosen to sit in the same ballpark as public Indian rate lists
+Facility, doctor and price numbers below are synthetic, chosen to sit in the same ballpark as public Indian rate lists
 (PM-JAY Health Benefit Package 2.0, CGHS rates) so demos look realistic. They are NOT real prices.
+The exceptions are CITIES (real coordinates) and PMJAY_RATES at the bottom (real government rates).
 """
 
 # name, state, tier, lat, lng
@@ -96,3 +97,30 @@ DOCTOR_FIRST = ["Amit", "Priya", "Rahul", "Neha", "Suresh", "Anita", "Vikram", "
                 "Arjun", "Pooja", "Manoj", "Deepa", "Sanjay", "Meera", "Rohit", "Shalini", "Alok", "Ritu"]
 DOCTOR_LAST = ["Sharma", "Verma", "Gupta", "Singh", "Yadav", "Mishra", "Patel", "Iyer", "Reddy", "Joshi",
                "Agarwal", "Tiwari", "Pandey", "Nair", "Khan", "Das", "Chauhan", "Mehta"]
+
+# Official Ayushman Bharat PM-JAY package rates (Health Benefit Package 2022), in rupees.
+# These are REAL government rates, not synthetic: what the scheme pays an empanelled hospital,
+# so an eligible family pays nothing. Tier columns follow the HBP city tiers
+# (Z = Tier 3, Y = Tier 2, X = Tier 1). "implant" is paid on top where the package lists one.
+# Source: HBP 2022 master list as published by a State Health Agency
+# (https://www.sachis.in/assets/HBP-2022.pdf), checked line by line on 2026-12-20.
+PMJAY_SOURCE = "Ayushman Bharat PM-JAY Health Benefit Package 2022 (National Health Authority)"
+PMJAY_SOURCE_URL = "https://www.sachis.in/assets/HBP-2022.pdf"
+# our code: (HBP procedure code, HBP name, tier3, tier2, tier1, implant or None, implant note)
+PMJAY_RATES = {
+    "SX-CAT": ("SE020A", "Phaco emulsification with foldable hydrophobic acrylic IOL", 4500, 5300, 5700, 3000, "foldable IOL"),
+    "SX-PTCA": ("MC011A", "PTCA, inclusive of diagnostic angiogram", 50800, 57700, 60900, 34128, "drug-eluting stent, plus GST"),
+    "SX-CABG": ("SV004A", "Coronary artery bypass grafting (CABG)", 162400, 184500, 194900, None, ""),
+    "SX-CSEC": ("SO057A", "Caesarean delivery", 12000, 14100, 15000, None, ""),
+    "SX-HYST": ("SO010E", "Laparoscopic hysterectomy (TLH)", 20000, 23400, 25000, None, ""),
+    "SX-APPX": ("SG017B", "Lap. appendicectomy", 20000, 23400, 25000, None, ""),
+    "SX-CHOLE": ("SG039C", "Cholecystectomy without CBD exploration, lap.", 31100, 36400, 38900, None, ""),
+    "SX-HERN": ("SG050B", "Groin hernia repair, inguinal, lap.", 20000, 23400, 25000, 1500, "mesh"),
+    "SX-TKR": ("SB039A", "Primary total knee replacement", 36400, 41300, 43600, 55000, "knee implant"),
+    "SX-THR": ("SB038A", "Total hip replacement, cemented", 61600, 69900, 73900, None, ""),
+    "SX-ACL": ("SB049A", "Reconstruction of anterior cruciate ligament with implant and brace", 32200, 36500, 38600, 17000, "implant; brace extra"),
+    "SX-PCNL": ("SU007A", "PCNL (percutaneous nephrolithotomy)", 45000, 52700, 56300, None, ""),
+    "SX-TONS": ("SL016A", "Tonsillectomy", 12200, 14300, 15300, None, ""),
+    "SX-SPINE": ("SN033A", "Microscopic / endoscopic lumbar discectomy (one level)", 42200, 48000, 50700, None, ""),
+    "PR-DIAL": ("MG072D", "Chronic haemodialysis (per session)", 1500, 1800, 1800, None, ""),
+}

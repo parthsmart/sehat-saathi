@@ -30,9 +30,9 @@ Speak to the problem, not the tech. Each step shows one feature in under a minut
 ## 1:20 – Cost estimate: "what should it cost?" (40 s) → `/estimate`
 
 1. Cataract surgery, Gorakhpur (Tier 3), private hospital, age **60+**.
-2. Point at the range: **₹19,800 – ₹24,800 – ₹28,000**, with **high confidence (688 similar cases)**, the itemised breakdown and likely extra costs.
+2. Point at the range: **₹19,800 – ₹24,000 – ₹28,300**, with **high confidence (2,368 similar cases)**, the itemised breakdown and likely extra costs. Scroll to the green card: the **official PM-JAY package rate** (₹4,500 + ₹3,000 lens, HBP 2022), free for eligible families.
 
-> "So the ₹18,000 quote already looks low for his age. That's our first hint something is left out. This is our own machine-learning model, not a chatbot guess. Its median error is 10.8%, against 35% for a simple average."
+> "So the ₹18,000 quote already looks low for his age. That's our first hint something is left out. This is our own machine-learning model, not a chatbot guess. Its median error is 11.2%, against 24% for a simple average. And here, the official government PM-JAY rate for the same surgery: ₹4,500 plus ₹3,000 for the lens."
 
 ## 2:00 – Find care + doctors (40 s) → `/discover`
 
@@ -76,8 +76,8 @@ Speak to the problem, not the tech. Each step shows one feature in under a minut
 
 ## Likely judge questions
 
-- **"Is the data real?"** No. It's synthetic data modelled on public PM-JAY and CGHS rate ranges, and every screen says so. The pipeline is ready for real hospital-published rates.
+- **"Is the data real?"** The hospitals are: 827 real facilities from OpenStreetMap (names, locations, phones where mapped), and the PM-JAY package rates are the official HBP 2022 figures. Hospitals don't publish their own package prices or doctor rosters, so those are model estimates and sample profiles, and the app labels them on every screen.
 - **"Why trust a free AI with health?"** It never diagnoses or sets prices. Two models must agree, quotes must exist in the source, emergencies use rules, and identifiers are scrubbed before anything leaves the server.
-- **"How accurate is the cost model?"** On held-out data: 10.8% median error, ₹4,883 mean absolute error, and 78% of bills inside the predicted range. See the Admin page.
+- **"How accurate is the cost model?"** On held-out data: 11.2% median error, ₹4,484 mean absolute error, and 79% of bills inside the predicted range. See the Admin page.
 - **"What does it cost to run?"** ₹0 in AI fees on free tiers. With no keys it still runs on rules.
 - **"What's next?"** Real rate data from hospitals and insurers, proper login, generic-medicine price comparison, and a WhatsApp interface.
