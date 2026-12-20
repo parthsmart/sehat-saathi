@@ -20,7 +20,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
 | Faculty directory | [SGPGIMS Cardiology](https://www.sgpgims.org.in/Departments/Cardiology/Cardiology_index.html), checked 2026-12-21 | Eight listings including seven from the [JIPMER 2025–26 faculty list](https://jipmer.edu.in/sites/default/files/JIPMER-Annual-Report-2025-2026-English.pdf#page=79), separate from samples. No inferred fee or schedule. Generated records use anonymous sample labels, including when an older database contains generated names. |
 | Triage v4 | 117 additional training phrases across 18 specialties and a new 42-row holdout | Synthetic language examples, no clinical validation |
-| Request parsing and assistant | 50 authored requests, 12 additional bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 89/100 to 90/100. |
+| Request parsing and assistant | 50 more requests across 36 added cities and 12 more bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 101/112 to 102/112 (Hindi 53/56, Hinglish 49/56). |
 | Cost model v4 | 236,766 simulated bills, compared with PM-JAY and CGHS tariffs | Estimates only. Official tariffs are external comparisons. |
 | 36 additional city centres | [GeoNames](https://download.geonames.org/export/dump/cities15000.zip), CC BY 4.0, accessed 2026-12-21. Individual links and HRA tiers in `reference.py` | Approximate centres. Bhubaneswar and Cuttack share 17 OSM IDs in their 15 km searches. |
 | City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
@@ -90,7 +90,7 @@ It runs offline and powers the assistant when no AI key is set. When the languag
 
 V4 uses 3,155 training examples. The original 90-row score rose from 85.6%, the third set from 83.3%, and the development set fell from 91.1%. We checked aggregate holdout scores during model selection, so these are regression checks, not independent clinical validation.
 
-Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 original labelled requests (65 correct) and 50 new EN/HI/Hinglish requests (31 → 49 correct on all three fields), in `tests/test_nlu.py`.
+Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 original labelled requests (65 correct) and 50 new EN/HI/Hinglish requests (31 → 49 correct on all three fields), plus 50 city expansion cases (43 → 50 correct), in `tests/test_nlu.py`.
 
 The model never decides an emergency: red-flag rules run first, and a test requires them to catch all 17 red-flag cases. `pytest` fails the build if blind-set accuracy drops below 75% (top 1) or 85% (top 3).
 
