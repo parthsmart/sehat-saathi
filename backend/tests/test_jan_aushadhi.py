@@ -29,10 +29,13 @@ def test_per_10_conversion():
 
 
 def test_catalogue_strengths_and_class():
-    assert len(CATALOGUE) == len(BY_ID) == 150
-    assert len(JAN_AUSHADHI) == 146
+    assert len(CATALOGUE) == len(BY_ID) == 185
+    assert len(JAN_AUSHADHI) == 181
     assert all(m["cls"] for m in CATALOGUE)
     for mid, (_, _, pack, mrp) in JAN_AUSHADHI.items():
         assert BY_ID[mid]["generic_price_per_10"] == round(mrp / pack * 10, 2)
     assert medicines.match("Atorvastatin 20mg")[0]["id"] == "atorvastatin-20"
     assert medicines.match("Atorvastatin 999 mg")[0] is None
+    assert medicines.match("paracetamol 650 mg")[0]["id"] == "paracetamol-650"
+    assert medicines.match("amoxicillin 250 mg")[0]["id"] == "amoxicillin-250"
+    assert len({row[0] for row in JAN_AUSHADHI.values()}) == len(JAN_AUSHADHI)
