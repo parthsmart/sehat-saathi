@@ -1,3 +1,5 @@
+import { trackApi } from "./analytics";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers may opt out of typing
@@ -16,7 +18,9 @@ export async function api<T = any>(
     const detail = await res.json().catch(() => ({}));
     throw new Error(detail.detail ? JSON.stringify(detail.detail) : `Request failed (${res.status})`);
   }
-  return res.json();
+  const data = await res.json();
+  trackApi(path, opts.method ?? (opts.body ? "POST" : "GET"), opts.body, data);
+  return data;
 }
 
 const INR = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
