@@ -13,13 +13,13 @@ class Settings(BaseSettings):
     llm_model: str = "claude-opus-5-5"
     # Free providers. Keys go in backend/.env (never commit it). Check model IDs in each console.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-flash-latest"
+    gemini_model: str = "gemini-flash-lite-latest"
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
     openrouter_api_key: str | None = None
     openrouter_model: str = "openrouter/free"
     nvidia_api_key: str | None = None  # build.nvidia.com, free trial (prototyping use only)
-    nvidia_model: str = "meta/llama-3.3-70b-instruct"
+    nvidia_model: str = "qwen/qwen4-35b-a3b"
     anthropic_api_key: str | None = None  # optional, paid
     llm_extractors: str = "gemini,groq"  # these run in parallel and vote
     llm_judge: str = "openrouter,nvidia,groq,gemini"  # first configured one not already extracting breaks ties

@@ -226,7 +226,7 @@ def status() -> list[dict]:
         row = {"provider": n, "model": _model(n), "configured": bool(_key(n)) and settings.use_llm,
                "role": "extractor" if n in extractors() else "judge" if n == judge_provider() else "unused"}
         if row["configured"]:
-            res = call_json(n, "Health check.", 'Return {"ok": true}.', None, 50)
+            res = call_json(n, "Health check.", 'Return {"ok": true}.', None, 800)  # reasoning models need room to think
             row["ok"] = bool(res and res.get("ok"))
         rows.append(row)
     return rows
