@@ -10,3 +10,20 @@ frontend/.env.local
 .pytest_cache/
 *.tsbuildinfo
 .DS_Store
+
+# Android and local secrets
+*.jks
+*.keystore
+*.p12
+*.properties.local
+local.properties
+keystore.properties
+signing.properties
+google-services.json
+.env
+.env.local
+frontend/android/.gradle/
+frontend/android/**/build/
+frontend/out/
+*.apk
+*.aab
