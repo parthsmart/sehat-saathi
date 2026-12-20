@@ -7,6 +7,7 @@ import { useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { CopyButton, EmptyState, ErrorState, Skeleton, useCopy } from "@/components/ui";
 import { ScanButton, ScanNote, type ScanResult } from "@/components/ScanButton";
+import { WarningCard, type Warning } from "@/components/WarningCard";
 
 type Status = "included" | "unclear" | "excluded";
 type Head = { key: string; label: string; label_hi: string; status: Status; evidence: string; estimated_amount: number | null };
@@ -14,6 +15,7 @@ type Analysis = {
   engine: string; procedure: { code: string; name: string; name_hi?: string } | null; quoted_total: number | null; heads: Head[];
   adjusted_total: null | { quoted: number; likely: number; possible_max: number; hidden_likely: number; hidden_possible: number };
   market_estimate: number | null; questions: { head: string; status: string; en: string; hi: string }[]; note: string;
+  warning?: Warning;
 };
 
 const GROUPS: { status: Status; title: TKey; help: TKey; icon: typeof CheckCircle2; tone: string; chip: string }[] = [
@@ -152,6 +154,8 @@ export default function Quote() {
           )}
         </aside>
       </div>
+
+      {res?.warning && <WarningCard w={res.warning} />}
 
       {res && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

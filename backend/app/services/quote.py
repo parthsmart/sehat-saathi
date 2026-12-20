@@ -125,6 +125,7 @@ def analyze(db: Session, text: str, procedure_code: str | None = None, city_tier
 
     questions = [_question(h) for h in heads if h["status"] != "included"]
     return {
+        "warning": warnings(text, quoted, est, heads, adjusted),
         "engine": engine,
         "agreement": agreement,
         "procedure": est["procedure"] if est else None,
@@ -211,6 +212,129 @@ def _rules(text: str) -> tuple[dict, int | None, str | None]:
     low = text.lower()
     code = next((c for kw, c in PROC_KEYWORDS if kw in low), None)
     return statuses, quoted, code
+
+
+# --- Warning signs -------------------------------------------------------------------------------
+# Deterministic checks only: every flag quotes the words or numbers it is based on, so a family can
+# show it to the hospital. These are reasons to ask questions, never an accusation of fraud.
+
+OPEN_RE = re.compile(r"as per actuals?|at actuals?|on actuals?|billed at actual|as per (?:patient )?(?:choice|requirement|condition)|will be extra|charged extra|charged separately|extra charges?|अलग से", re.I)
+NO_CAP_RE = re.compile(r"complication|emergency|icu|if required|if needed|अगर ज़रूरत", re.I)
+CHANGE_RE = re.compile(r"subject to change|may (?:change|vary|increase)|rates? (?:can|could|may) (?:change|vary)|tentative|approx(?:imate|\.)?|provisional|बदल सकत", re.I)
+PRESSURE_RE = re.compile(r"(?:full|100\s*%|entire) (?:payment|amount)?\s*(?:in )?advance|non[- ]?refundable|cash only|only cash|no (?:receipt|bill)|without (?:receipt|bill)|pay (?:today|immediately|now)|offer valid (?:today|till today)|today only|नकद ही|वापस नहीं", re.I)
+TOTAL_LINE_RE = re.compile(r"\b(?:grand total|total amount|total|net payable|amount payable)\b", re.I)
+
+
+def _inr(n: int) -> str:
+    s = str(int(n))
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        head = ",".join([head[max(0, i - 2):i] for i in range(len(head), 0, -2)][::-1])
+        s = f"{head},{tail}"
+    return f"₹{s}"
+
+
+def _flag(code: str, severity: str, en: str, hi: str, evidence: list[str] | None = None) -> dict:
+    return {"code": code, "severity": severity, "en": en, "hi": hi, "evidence": [e[:120] for e in (evidence or [])][:3]}
+
+
+def _arithmetic(lines: list[str]) -> dict | None:
+    """Compare a stated total with the itemised amounts above it. Only runs when the quotation
+    lists at least two priced items and one explicit total line, so a lone package price never trips it."""
+    total_line = next((l for l in reversed(lines) if TOTAL_LINE_RE.search(l) and AMOUNT_RE.search(l)), None)
+    if not total_line:
+        return None
+    total = int(AMOUNT_RE.findall(total_line)[-1].replace(",", ""))
+    items = []
+    for l in lines:
+        if l is total_line or TOTAL_LINE_RE.search(l) or re.search(r"advance|deposit|paid|discount|option|upgrade|per day|per visit", l, re.I):
+            continue
+        found = AMOUNT_RE.findall(l)
+        if len(found) == 1:
+            items.append(int(found[0].replace(",", "")))
+    if len(items) < 2:
+        return None
+    s = sum(items)
+    if abs(s - total) <= max(500, 0.03 * total):
+        return None
+    return _flag("math", "high",
+                 f"The listed items add up to {_inr(s)}, but the total says {_inr(total)}. Ask the hospital to explain the difference.",
+                 f"लिखी गई मदों का जोड़ {_inr(s)} है, पर कुल राशि {_inr(total)} लिखी है। अस्पताल से इस अंतर का कारण पूछें।",
+                 [total_line])
+
+
+def warnings(text: str, quoted: int | None, est: dict | None, heads: list[dict], adjusted: dict | None) -> dict:
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    flags: list[dict] = []
+    gaps = [h for h in heads if h["status"] != "included" and h["key"] != "package"]
+
+    if est and quoted:
+        lo, hi = est["estimate"]["low"], est["estimate"]["high"]
+        rng_en, rng_hi = f"{_inr(lo)} to {_inr(hi)}", f"{_inr(lo)} से {_inr(hi)}"
+        if quoted < 0.7 * lo:
+            sev = "high" if len(gaps) >= 3 else "medium"
+            flags.append(_flag("price_low", sev,
+                f"The quoted {_inr(quoted)} is far below the usual {rng_en} for this treatment at similar hospitals. "
+                "Very low packages often make up the difference with items billed later.",
+                f"कोटेशन की राशि {_inr(quoted)} ऐसे अस्पतालों में इस इलाज के आम खर्च ({rng_hi}) से काफी कम है। "
+                "बहुत सस्ते पैकेज में अक्सर बाकी पैसा बाद में अलग से जोड़ा जाता है।"))
+        elif quoted > 1.25 * hi:
+            flags.append(_flag("price_high", "high" if quoted > 1.75 * hi else "medium",
+                f"The quoted {_inr(quoted)} is well above the usual {rng_en} for this treatment at similar hospitals. "
+                "Ask what makes it higher, or get a second quotation.",
+                f"कोटेशन की राशि {_inr(quoted)} ऐसे अस्पतालों में इस इलाज के आम खर्च ({rng_hi}) से काफी ज़्यादा है। "
+                "पूछें कि यह ज़्यादा क्यों है, या किसी दूसरे अस्पताल से भी कोटेशन लें।"))
+
+    open_lines = [l for l in lines if OPEN_RE.search(l)]
+    if len(open_lines) >= 2:
+        n = len(open_lines)
+        flags.append(_flag("open_ended", "high" if n >= 4 else "medium",
+            f"{n} items have no fixed price (\u201cas per actuals\u201d, \u201ccharged separately\u201d). The final bill could be much higher. Ask for a written figure or a ceiling for each.",
+            f"{n} मदों की कोई तय कीमत नहीं लिखी (\u201cas per actuals\u201d, \u201cअलग से\u201d)। अंतिम बिल काफी बढ़ सकता है। हर मद के लिए लिखित राशि या अधिकतम सीमा मांगें।",
+            open_lines))
+
+    uncapped = [l for l in lines if NO_CAP_RE.search(l) and (OPEN_RE.search(l) or re.search(r"\bextra\b|additional|अतिरिक्त", l, re.I))]
+    if uncapped:
+        flags.append(_flag("no_cap", "medium",
+            "Complications or emergencies will be charged extra with no upper limit. Ask what usually happens and the maximum it could cost.",
+            "जटिलता या इमरजेंसी का खर्च अलग से, बिना किसी सीमा के लिखा है। पूछें कि आम तौर पर क्या होता है और अधिकतम कितना खर्च हो सकता है।",
+            uncapped))
+
+    change = [l for l in lines if CHANGE_RE.search(l)]
+    if change:
+        flags.append(_flag("may_change", "medium",
+            "The quotation says the price may change. Ask for a fixed package price in writing, with the date it is valid until.",
+            "कोटेशन में लिखा है कि कीमत बदल सकती है। तय पैकेज राशि और उसकी वैधता की तारीख लिखित में मांगें।",
+            change))
+
+    pressure = [l for l in lines if PRESSURE_RE.search(l)]
+    if pressure:
+        flags.append(_flag("pressure", "high",
+            "It asks for cash, full or non-refundable payment, or payment today. Do not pay before checking, and always get a printed receipt.",
+            "इसमें नकद, पूरी या वापस न होने वाली रकम, या आज ही भुगतान की मांग है। जांचे बिना भुगतान न करें और हमेशा छपी हुई रसीद लें।",
+            pressure))
+
+    if not quoted:
+        flags.append(_flag("no_total", "medium",
+            "No total amount is written. Ask for the full package price in writing before agreeing to anything.",
+            "कोई कुल राशि नहीं लिखी है। कुछ भी तय करने से पहले पूरी पैकेज राशि लिखित में मांगें।"))
+
+    math = _arithmetic(lines)
+    if math:
+        flags.append(math)
+
+    if adjusted and adjusted["quoted"] and adjusted["hidden_likely"] / adjusted["quoted"] >= 0.35:
+        p = round(adjusted["hidden_likely"] / adjusted["quoted"] * 100)
+        flags.append(_flag("big_gap", "medium",
+            f"Items left out of the package are likely to add about {p}% to the quoted amount.",
+            f"पैकेज से बाहर रखी मदें कोटेशन की राशि में लगभग {p}% और जोड़ सकती हैं।"))
+
+    order = {"high": 0, "medium": 1, "low": 2}
+    flags.sort(key=lambda f: order[f["severity"]])
+    highs = sum(f["severity"] == "high" for f in flags)
+    meds = sum(f["severity"] == "medium" for f in flags)
+    level = "high" if highs or meds >= 3 else "medium" if meds else "low" if flags else "none"
+    return {"level": level, "flags": flags}
 
 
 def _question(h: dict) -> dict | None:
