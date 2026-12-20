@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     llm_extractors: str = "gemini,groq"  # these run in parallel and vote
     llm_judge: str = "openrouter,nvidia,groq,gemini"  # first configured one not already extracting breaks ties
     llm_timeout: float = 10.0
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,https://localhost,capacitor://localhost,http://localhost"
     model_dir: Path = BASE_DIR / "artifacts"
 
     @property

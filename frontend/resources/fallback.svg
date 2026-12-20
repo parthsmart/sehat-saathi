@@ -1,0 +1,6 @@
+<!-- Temporary approximation until the frontend owner supplies src/app/icon.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="28" fill="#0F766E"/>
+  <path fill="white" d="M64 109C55 100 28 73 28 53a36 36 0 1 1 72 0c0 20-27 47-36 56Z"/>
+  <path fill="#0F766E" d="M58 34h12v13h13v12H70v13H58V59H45V47h13Z"/>
+</svg>
