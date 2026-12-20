@@ -19,7 +19,7 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | CGHS | [CGHS circular, 3 October 2025, Annexure I B and C](https://cdnbbsr.s3waas.gov.in/s35679fb79d04e9ed91e292858c54df4e8/uploads/2026/05/202605131840017647.pdf#page=161) | 936 references covering nine investigations and procedures in 104 cities, semi-private entitlement, not cash quotes |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
 | Faculty directory | [SGPGIMS Cardiology](https://www.sgpgims.org.in/Departments/Cardiology/Cardiology_index.html), checked 2026-12-21 | Eight listings including seven from the [JIPMER 2025–26 faculty list](https://jipmer.edu.in/sites/default/files/JIPMER-Annual-Report-2025-2026-English.pdf#page=79), separate from samples. No inferred fee or schedule. Generated records use anonymous sample labels, including when an older database contains generated names. |
-| Triage v3 | 57 authored training phrases and 54 new held-out prompts | Synthetic language examples, no clinical validation |
+| Triage v4 | 117 additional training phrases across 18 specialties and a new 42-row holdout | Synthetic language examples, no clinical validation |
 | Request parsing and assistant | 50 authored requests, 12 additional bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 89/100 to 90/100. |
 | Cost model v4 | 236,766 simulated bills, compared with PM-JAY and CGHS tariffs | Estimates only. Official tariffs are external comparisons. |
 | 36 additional city centres | [GeoNames](https://download.geonames.org/export/dump/cities15000.zip), CC BY 4.0, accessed 2026-12-21. Individual links and HRA tiers in `reference.py` | Approximate centres. Bhubaneswar and Cuttack share 17 OSM IDs in their 15 km searches. |
@@ -82,10 +82,13 @@ It runs offline and powers the assistant when no AI key is set. When the languag
 
 | Test set (never trained on) | Right first pick | In top 3 | Keyword-matching baseline |
 |---|---|---|---|
-| Blind set: 90 EN/HI/Hinglish sentences written after the model was frozen | **85.6%** | 93.3% | 41.1% |
-| New 54-row multilingual holdout, written before the 57 additional examples | **96.3%** | 98.1% | 72.2% |
-| Hand-written set: 180 EN/HI/Hinglish sentences | **91.1%** | 97.2% | 51.7% |
+| Blind set: 90 EN/HI/Hinglish sentences written after the model was frozen | **87.8%** | 93.3% | 41.1% |
+| New 54-row multilingual holdout, written before the 57 additional examples | **96.3%** | 100% | 72.2% |
+| Third set, 42 prompts written before v4 training | **88.1%** | 92.9% | 54.8% |
+| Hand-written set: 180 EN/HI/Hinglish sentences | **90.0%** | 97.2% | 51.7% |
 | Public dataset test split (212) | **96.2%** | 100% | 36.3% |
+
+V4 uses 3,155 training examples. The original 90-row score rose from 85.6%, the third set from 83.3%, and the development set fell from 91.1%. We checked aggregate holdout scores during model selection, so these are regression checks, not independent clinical validation.
 
 Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 original labelled requests (65 correct) and 50 new EN/HI/Hinglish requests (31 → 49 correct on all three fields), in `tests/test_nlu.py`.
 
