@@ -3,7 +3,7 @@
 Three gradient-boosted quantile regressors (P10 / P50 / P90) trained on simulated patient bills.
 - Train / calibration / test sets are split by hospital, so no hospital's bills appear in two sets.
 - The P10–P90 band is then calibrated with conformalised quantile regression (CQR) on the
-  calibration hospitals, so about 80% of real bills fall inside the range shown.
+  calibration hospitals, so about 80% of simulated bills fall inside the range shown.
 - The band's relative width plus how much data backs the procedure gives the confidence indicator.
 - Permutation importance on the test set shows what drives cost; government-hospital estimates are
   compared with the official PM-JAY package rates as an outside check.
@@ -35,7 +35,7 @@ NUM_FEATURES = ["city_tier", "nabh", "comorbid", "base_cost_log"]
 QUANTILES = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
 AGE_BANDS = ["0-17", "18-40", "41-60", "60+"]
 AGE_EFFECT = {"0-17": 0.95, "18-40": 1.0, "41-60": 1.08, "60+": 1.2}
-VERSION = 3
+VERSION = 4
 TARGET_ROWS = 160_000
 FEATURE_LABELS = {"procedure_code": "Treatment", "proc_category": "Treatment type", "hospital_category": "Hospital type",
                   "room": "Room category", "age_band": "Age", "city_tier": "City tier", "nabh": "NABH accreditation",
@@ -145,6 +145,8 @@ def train(db: Session) -> CostModel:
         "rows": int(len(df)),
         "split": "by hospital: 70% train, 10% calibration, 20% test",
         "test_hospitals": int(test_df["hospital_id"].nunique()),
+        "mape": float(np.mean(np.abs(p50 - yte) / yte)),
+        "baseline_mape": float(np.mean(np.abs(base - yte) / yte)),
         "median_mape": float(np.median(np.abs(p50 - yte) / yte)),
         "baseline_median_mape": float(np.median(np.abs(base - yte) / yte)),
         "mae_inr": float(np.mean(np.abs(p50 - yte))),

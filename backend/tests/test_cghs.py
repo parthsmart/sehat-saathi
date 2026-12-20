@@ -9,3 +9,17 @@ def test_cghs_references():
         assert city in {c[0] for c in CITIES if c[2] == 2}
         assert row["city"] == city and 0 < row["non_nabh"] < row["nabh"]
         assert row["url"].endswith(".pdf#page=161")
+
+
+
+def test_estimate_and_external_checks():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as client:
+        result = client.post("/api/estimate", json={"city": "Lucknow", "procedure_code": "DX-ECG"}).json()
+        assert result["cghs"]["code"] == "CI001"
+        metrics = result["data_source"]["model_metrics"]
+        assert metrics["mape"] > 0
+        assert metrics["pmjay_check"]["cghs"]["private"]["pairs"] == 4
+        assert client.post("/api/estimate", json={"city": "Gaya", "procedure_code": "DX-ECG"}).json()["cghs"] is None

@@ -21,13 +21,14 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 | Faculty directory | [SGPGIMS Cardiology](https://www.sgpgims.org.in/Departments/Cardiology/Cardiology_index.html), checked 2026-12-21 | One official listing shown separately from sample searches. No inferred fee or schedule. |
 | Triage v3 | 57 authored training phrases and 54 new held-out prompts | Synthetic language examples, no clinical validation |
 | Request parsing and assistant | 50 authored requests, 12 additional bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 89/100 to 90/100. |
+| Cost model v4 | 236,766 simulated bills, compared with PM-JAY and CGHS tariffs | Estimates only. Official tariffs are external comparisons. |
 | City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
 | Generic medicine prices (146 of 150 medicines and strengths) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. For the 124 additions the illustrative brand comparison is twice the generic price. Brand prices and the other 4 generics are labelled "estimate" |
-| Hospital package prices, doctor names, fees and OPD days, waiting times | Not published; modelled on PM-JAY / CGHS ranges | No: labelled "estimate" or "sample" in the app |
+| Hospital package prices, sample doctors, fees, OPD days and waiting times | Generated for demonstration | Estimates and samples |
 | Bills the cost model trains on | Simulated from the above | No |
 
-A government facility is assumed to accept PM-JAY; private empanelment is not public in bulk, so the app tells users to check on the official portal. Where OpenStreetMap has fewer than 6 hospitals in a city, the app adds facilities named "(sample)".
+The legacy PM-JAY filter assumes government hospitals accept PM-JAY. Verify participation on the official portal before relying on it. Where OpenStreetMap has fewer than 6 hospitals in a city, the app adds facilities named "(sample)".
 
 ---
 
@@ -50,22 +51,25 @@ A government facility is assumed to accept PM-JAY; private empanelment is not pu
 ## How the AI works, and why you can trust it
 
 **1. Our own ML model sets the prices, not a chatbot.**
-Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) learn from about 230,000 simulated bills across 6,428 real facilities in 66 cities.
+Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) learn from 236,766 simulated bills across 6,625 real facilities in 68 cities.
 - **No leakage:** bills are split by hospital (70% train, 10% calibration, 20% test). Test hospitals are never seen in training.
 - **Honest ranges:** the P10–P90 band is calibrated with conformalised quantile regression on the calibration hospitals, aiming for 80% of bills from unseen hospitals to land inside the range we show.
 - **Outside check:** the model's estimates are compared with the official PM-JAY package rates. Government estimates come out below the package and private ones above it, which is what you'd expect.
 
-Results on 1,286 unseen hospitals:
+Results on simulated bills from 1,326 held-out facilities. These figures do not measure performance on patient invoices. The earlier 66-city run used a different test sample.
 
 | Metric | Sehat Saathi model | Simple baseline (one price per treatment) |
 |---|---|---|
-| Median error | **11.2%** | 18.3% |
-| Mean absolute error | **₹5,101** | ₹11,953 |
-| Bills inside the P10–P90 range | **79.5%** (target 80%) | – |
-| Government estimate ÷ PM-JAY package (median) | 0.55× | – |
+| Mean absolute percentage error | **13.1%** | 68.5% |
+| Median absolute percentage error | **10.8%** | 18.8% |
+| Mean absolute error | **₹4,716** | ₹12,539 |
+| Bills inside the P10–P90 range | **80.4%** (target 80%) | – |
+| Government estimate ÷ PM-JAY package (median) | 0.56× | – |
 | Private estimate ÷ PM-JAY package (median) | 2.52× | – |
+| Government estimate ÷ CGHS tariff (median, four test/accreditation pairs) | 0.42× | – |
+| Private estimate ÷ CGHS tariff (same four pairs) | 2.17× | – |
 
-Permutation importance shows what drives the cost: the treatment first, then hospital type, then city tier and age. The admin page shows these numbers live.
+Permutation importance shows what drives the cost: the treatment first, then hospital type, reference rate, city tier and age. The admin page shows these numbers live.
 
 **2. A trained symptom model picks the specialist, in English, Hindi and Hinglish.**
 `backend/app/ml/triage_model.py` is a TF-IDF (character + word n-grams) logistic-regression classifier over 18 specialties. It learns from:
