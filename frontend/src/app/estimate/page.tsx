@@ -15,6 +15,7 @@ type Est = {
   confidence: { level: string; training_samples: number };
   breakdown: { head: string; amount: number; share: number }[];
   additional_expenses: { item: string; amount: number; likelihood: string }[];
+  cghs?: { city: string; code: string; name: string; non_nabh: number; nabh: number; url: string; date: string } | null;
   pmjay: Pmjay | null;
   data_source: { label: string; model: string; model_metrics: { median_mape: number; interval_coverage_p10_p90: number } };
 };
@@ -137,6 +138,15 @@ export default function Estimate() {
                 </div>
               </section>
 
+              {res.cghs && (
+                <section className="rounded-xl border p-4 text-sm">
+                  <h3 className="font-semibold">CGHS · {res.cghs.city} · {res.cghs.code} {res.cghs.name}</h3>
+                  <p>Non-NABH {inr(res.cghs.non_nabh)} · NABH {inr(res.cghs.nabh)}</p>
+                  <a className="underline" href={res.cghs.url} target="_blank" rel="noreferrer">
+                    {lang === "hi" ? "सरकारी संदर्भ दरें" : "Official reference rates"} ({res.cghs.date})
+                  </a>
+                </section>
+              )}
               {res.pmjay && <PmjayCard p={res.pmjay} compareTo={["private", "corporate"].includes(form.hospital_category) ? res.estimate.typical : undefined} />}
 
               <div className="grid gap-6 md:grid-cols-2">

@@ -11,6 +11,8 @@ Three gradient-boosted quantile regressors (P10 / P50 / P90) trained on simulate
 
 from __future__ import annotations
 
+from ..data.cghs import RATES as CGHS
+
 import json
 import math
 from dataclasses import dataclass
@@ -178,7 +180,22 @@ def _pmjay_check(db: Session, cm: CostModel) -> dict:
             r = np.array(ratios)
             out[cat] = {"pairs": len(r), "median_ratio": round(float(np.median(r)), 2),
                         "share_below_pmjay": round(float(np.mean(r < 1)), 2)}
-    if out:
+        # Count each distinct tariff once across cities sharing a rate.
+        comparisons = []
+        for code, base, accredited in sorted({(code, row["non_nabh"], row["nabh"])
+                                               for (_, code), row in CGHS.items()}):
+            proc = db.get(Procedure, code)
+            if proc is None:
+                continue
+            for nabh, rate in enumerate((base, accredited)):
+                pred = cm.predict(dict(procedure_code=code, proc_category=proc.category, hospital_category=cat,
+                                       room="general", age_band="41-60", city_tier=2, nabh=nabh, comorbid=0,
+                                       base_cost_log=math.log(proc.base_cost)))
+                comparisons.append(pred["p50"] / rate)
+        if comparisons:
+            out.setdefault("cghs", {})[cat] = dict(pairs=len(comparisons),
+                                                     median_ratio=round(float(np.median(comparisons)), 2))
+    if "government" in out and "private" in out:
         out["consistent"] = bool(out["government"]["median_ratio"] < 1 < out["private"]["median_ratio"])
     return out
 
@@ -277,6 +294,7 @@ def estimate(db: Session, procedure_code: str, city: str | None = None, city_tie
         "total_with_likely_extras": {"low": _round(p["p10"]) + extras_total, "typical": _round(p["p50"]) + extras_total,
                                      "high": _round(p["p90"]) + extras_total},
         "pmjay": pmjay_package(proc, city_tier),
+        "cghs": CGHS.get((c.name, proc.code)) if city and c else None,
         "data_source": {"label": COST_LABEL, "procedure_reference": proc.source,
                         "model": "Gradient-boosted quantile regression (P10/P50/P90)", "model_metrics": model.metrics},
         "indicative": True,
