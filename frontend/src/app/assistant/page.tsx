@@ -8,6 +8,7 @@ import { CopyButton, useCopy, VoiceButton } from "@/components/ui";
 import BrandMark from "@/components/BrandMark";
 
 type Meta = {
+  estimate?: { code: string; city: string | null };
   reply: string; urgency: "routine" | "soon" | "urgent" | "emergency"; specialties: { specialty: string; reason: string }[];
   suggested_tests: { name: string; code: string }[]; nearest_emergency: Facility[]; disclaimer: string; engine: string;
 };
@@ -40,12 +41,12 @@ export default function Assistant() {
     try {
       const res = await api<Meta>("/api/assistant/chat", {
         body: {
-          messages: next.filter((m) => !m.error).map(({ role, content }) => ({ role, content })),
+          messages: next.filter((m) => !m.error).slice(-39).map(({ role, content }) => ({ role, content })),
           lang: replyLang === "auto" ? null : replyLang,
           ...(loc ?? { lat: 26.8467, lng: 80.9462 }), // default: Lucknow
         },
       });
-      setAiOn(res.engine !== "rules");
+      setAiOn(!res.engine.endsWith("rules"));
       setMsgs([...next, { role: "assistant", content: res.reply, meta: res }]);
     } catch {
       setMsgs([...next, { role: "assistant", content: t("a.error"), error: true }]);
@@ -78,7 +79,7 @@ export default function Assistant() {
             <option value="auto">{t("a.auto")}</option><option value="en">English</option><option value="hi">हिन्दी</option>
           </select>
           {msgs.length > 0 && (
-            <button type="button" className="icon-btn" onClick={() => setMsgs([])} aria-label={t("a.clear")} title={t("a.clear")}><MessageSquarePlus size={19} aria-hidden /></button>
+            <button type="button" className="icon-btn" disabled={loading} onClick={() => { setMsgs([]); setAiOn(null); setInput(""); }} aria-label={t("a.clear")} title={t("a.clear")}><MessageSquarePlus size={19} aria-hidden /></button>
           )}
         </div>
       </header>
@@ -116,7 +117,7 @@ export default function Assistant() {
             </span>
             <div className={`min-w-0 max-w-[88%] flex-1 rounded-2xl rounded-tl-md px-4 py-3 ${m.error ? "border border-red-200 bg-bad-bg"
               : m.meta?.urgency === "emergency" ? "border-2 border-bad bg-surface" : "bg-surface shadow-card"}`}>
-              {m.meta && (
+              {m.meta && (m.meta.urgency !== "routine" || (m.meta.engine !== "rules" && m.meta.specialties?.length > 0)) && (
                 <span className={`mb-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${URGENCY[m.meta.urgency] ?? "bg-surface-2 text-sub"}`}>
                   {t(`a.urgency.${m.meta.urgency}` as TKey)}
                 </span>
@@ -128,7 +129,12 @@ export default function Assistant() {
                   <a href="tel:112" className="btn-ghost border-red-200 text-bad"><Phone size={17} aria-hidden />112</a>
                 </div>
               )}
-              {m.meta && <AssistantMeta meta={m.meta} />}
+              {m.meta?.estimate && (
+                <Link className="btn mt-3" href={{ pathname: "/estimate", query: {
+                  code: m.meta.estimate.code, ...(m.meta.estimate.city ? { city: m.meta.estimate.city } : {}),
+                } }}>{t("nav.estimate")} <ArrowRight size={16} aria-hidden /></Link>
+              )}
+              {m.meta && (m.meta.urgency !== "routine" || m.meta.specialties?.length > 0 || m.meta.suggested_tests?.length > 0) && <AssistantMeta meta={m.meta} />}
               <div className="mt-2 flex items-center justify-end gap-1">
                 {m.error && i === msgs.length - 1 && (
                   <button className="btn-quiet text-bad" onClick={retry}><RotateCw size={15} aria-hidden />{t("c.retry")}</button>

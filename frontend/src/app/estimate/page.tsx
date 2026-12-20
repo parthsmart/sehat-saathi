@@ -35,8 +35,10 @@ export default function Estimate() {
   const reqId = useRef(0);
 
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("code");
-    if (code) setForm((f) => ({ ...f, procedure_code: code }));
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const city = params.get("city");
+    if (code) setForm((f) => ({ ...f, procedure_code: code, city: city || f.city }));
   }, []);
 
   async function run() {

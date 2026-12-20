@@ -1,7 +1,7 @@
 """Healthcare navigation assistant.
 
-Pipeline: rule-based red-flag check (always) → Claude with a JSON schema (if enabled and
-credentials resolve) → rule-based fallback. The assistant suggests specialties and next steps;
+Pipeline: red-flag check → configured writer and safety reviewer → offline fallback.
+The assistant suggests specialties and next steps;
 it never diagnoses.
 """
 
@@ -15,6 +15,7 @@ import anthropic
 from ..config import BRAND, DISCLAIMER_EN, DISCLAIMER_HI, settings
 from ..data.reference import PROCEDURES, SPECIALTIES
 from ..ml import triage
+from . import conversation, patient_context as pc, symptom_followup
 
 log = logging.getLogger(__name__)
 
@@ -25,9 +26,17 @@ SYSTEM_PROMPT = f"""You are {BRAND}, a healthcare *navigation* assistant for pat
 
 What you do:
 - Understand the user's concern (English, Hindi, or Hinglish) and reply in the same language and script they used.
-- Suggest which medical specialty or specialties to consult, and why, in plain words.
+- Recommend at most one starting clinician and explain why. Ask about age when this changes the referral.
+- For a child prefer Pediatrics, for unclear adult concerns prefer General Medicine. Never delay urgent care.
+- When pain worsens, ask a targeted functional question instead of repeating the generic referral.
 - Give general, widely accepted health information and practical guidance on accessing care: which kind of facility, what to carry, government schemes such as Ayushman Bharat PM-JAY, and whether a test is commonly ordered first.
-- Ask one or two short follow-up questions when the concern is vague.
+- Read the conversation as one exchange. Interpret short answers against your last question.
+- Answer direct questions first. Acknowledge a specific new detail without repeating the full history.
+- If a missing detail would change your guidance, put exactly one short, specific question in follow_up_questions.
+  Do not also put it in reply. Never request information already supplied, declined or previously asked about.
+- If the user gave duration, skip onset. If enough is known, give a concrete next step and no question.
+- Respect topic changes and corrections. Never invent prices. Do not turn greetings or cost questions into symptom interviews.
+- For emergencies skip all follow-up questions and prioritize immediate help.
 
 What you never do:
 - Never give a diagnosis, name a definite disease as the cause, or prescribe medicines or doses. Use language like "this could be worth checking with a ...".
@@ -72,15 +81,53 @@ def _get_client() -> anthropic.Anthropic:
 
 def chat(messages: list[dict], lang: str | None = None) -> dict:
     last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
-    lang = lang or triage.detect_language(last_user)
+    auto = lang is None
+    if not lang:
+        # Short replies carry the script of the last substantive turn.
+        neutral = {"same", "yes", "no", "dry", "both", "left", "right", "ok", "better", "worse"}
+        anchor = next((m["content"] for m in reversed(messages) if m["role"] == "user"
+                       and any(c.isalpha() for c in m["content"])
+                       and m["content"].strip().lower() not in neutral), last_user)
+        lang = triage.detect_language(anchor)
 
+    roman = auto and lang == "en" and bool(conversation.HINGLISH.search(last_user.lower()))
     flags = triage.red_flags(last_user)
     if flags:
-        return _emergency(flags, lang)
+        return _emergency(flags, lang, roman=roman)
 
-    result, engine = _generate_and_review(messages)
+    turns, _, pricing = conversation.current_turns(messages)
+    risk = symptom_followup.safety(turns)
+    if risk == "emergency":
+        return _emergency(["Urgent combination of symptoms"], lang, roman=roman)
+    concern = " ".join(m["content"].lower() for m in turns if m["role"] == "user")
+    # Keep urgent checks and the age/weight-bearing flow consistent with or without a provider.
+    local = risk == "urgent" or pc.urgent(turns) or (not pricing and (
+        symptom_followup.topic_for(concern) is not None or
+        (pc.KNEE.search(concern) and pc.WORSE.search(concern)) or
+        pc.patient(turns)[0] in ("child", "infant", "child-unspecified") or pc.FAMILY.search(concern) or
+        any(q in m["content"] for m in turns if m["role"] == "assistant" for q in pc.AGE)
+    ))
+    result, engine = (None, "rules") if local else _generate_and_review(messages, lang)
+    prior = [m["content"].casefold() for m in messages if m["role"] == "assistant"]
+    if result and result["urgency"] == "routine" and any(
+        result["reply"].casefold() in (text, text.split("\n\n")[0]) for text in prior
+    ):
+        result = None
     if result is None:
-        result, engine = _rules(last_user, lang), "rules"
+        result, engine = conversation.respond(messages, lang, auto=auto), "rules"
+    elif result["urgency"] == "emergency":
+        result["follow_up_questions"] = []
+    else:
+        # The website displays and resends reply, so include the question there exactly once.
+        questions = result["follow_up_questions"]
+        result["follow_up_questions"] = []
+        if not any(mark in result["reply"] for mark in ("?", "？")):
+            for q in questions:
+                q = q.strip()
+                if q and not any(q.casefold() in text for text in prior + [result["reply"].casefold()]):
+                    result["reply"] += "\n\n" + q
+                    result["follow_up_questions"] = [q]
+                    break
 
     if result.get("urgency") == "emergency":
         result["show_emergency"] = True
@@ -106,23 +153,25 @@ def _clean(o: dict | None, lang: str) -> dict | None:
     specs = [x for x in (o.get("specialties") or []) if isinstance(x, dict) and x.get("specialty") in SPECIALTIES]
     return {"reply": o["reply"].strip(), "language": o.get("language") if o.get("language") in ("en", "hi") else lang,
             "urgency": o.get("urgency") if o.get("urgency") in URGENCY_ORDER else "soon",
-            "specialties": [{"specialty": x["specialty"], "reason": str(x.get("reason", ""))} for x in specs][:3],
+            "specialties": [{"specialty": x["specialty"], "reason": str(x.get("reason", ""))} for x in specs][:1],
             "suggested_tests": [t for t in (o.get("suggested_tests") or []) if t in DX_CODES][:3],
             "follow_up_questions": [str(q) for q in (o.get("follow_up_questions") or [])][:2]}
 
 
-def _generate_and_review(messages: list[dict]) -> tuple[dict | None, str]:
+def _generate_and_review(messages: list[dict], lang: str) -> tuple[dict | None, str]:
     """The first configured model drafts; a different model reviews the draft for safety."""
     from . import llm
     names = llm.extractors()
     if not names:
         return None, "rules"
-    last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
-    lang = triage.detect_language(last_user)
+    language = "Hindi" if lang == "hi" else "English or the user's Romanized Hinglish"
+    prompt = SYSTEM_PROMPT + f"\nRequested reply language: {language}. This takes precedence over script matching."
     transcript = "\n".join(f"{m['role'].upper()}: {m['content']}" for m in messages[-12:] if m.get("content"))
     draft, writer = None, None
     for n in names:  # fall through to the next model if one is down
-        draft = _clean(llm.call_json(n, SYSTEM_PROMPT, transcript, RESPONSE_SCHEMA, 1200), lang)
+        # call_json truncates from the right. Preserve the latest answer on long chats.
+        recent = transcript[-llm.MAX_INPUT_CHARS.get(n, 20000):]
+        draft = _clean(llm.call_json(n, prompt, recent, RESPONSE_SCHEMA, 1200), lang)
         if draft:
             writer = n
             break
@@ -131,8 +180,9 @@ def _generate_and_review(messages: list[dict]) -> tuple[dict | None, str]:
     reviewer = next((n for n in names if n != writer), None) or llm.judge_provider()
     if not reviewer or reviewer == writer:
         return draft, writer
-    review = llm.call_json(reviewer, REVIEW_PROMPT,
-                           f"User message:\n{last_user}\n\nDraft:\n{json.dumps(draft, ensure_ascii=False)}", None, 800)
+    prefix = f"Requested language: {language}. Draft:\n{json.dumps(draft, ensure_ascii=False)}\nConversation:\n"
+    available = max(1, llm.MAX_INPUT_CHARS.get(reviewer, 20000) - len(prefix))
+    review = llm.call_json(reviewer, REVIEW_PROMPT, prefix + transcript[-available:], None, 800)
     if not isinstance(review, dict):
         return draft, f"{writer} (review unavailable)"
     if review.get("urgency") in URGENCY_ORDER:  # never lower urgency, only raise it
@@ -140,6 +190,7 @@ def _generate_and_review(messages: list[dict]) -> tuple[dict | None, str]:
     if review.get("safe") is False:
         fixed = review.get("revised_reply")
         draft["reply"] = fixed.strip() if isinstance(fixed, str) and fixed.strip() else draft["reply"]
+        draft["follow_up_questions"] = []
         draft["review_notes"] = [str(p) for p in (review.get("problems") or [])][:3]
         return draft, f"{writer}, corrected by {reviewer}"
     return draft, f"{writer}, checked by {reviewer}"
@@ -187,29 +238,13 @@ def claude_json(system: str, messages: list[dict], schema: dict, max_tokens: int
         return None
 
 
-def _rules(text: str, lang: str) -> dict:
-    specs = triage.match_specialties(text)
-    names = ", ".join(s["specialty"] for s in specs)
-    tests = []
-    for s in specs[:2]:
-        tests += [t for t in triage.SUGGESTED_TESTS.get(s["specialty"], []) if t not in tests]
-    if lang == "hi":
-        reply = (f"आपके बताए लक्षणों के आधार पर {names} विशेषज्ञ से मिलना उपयोगी हो सकता है। "
-                 "लक्षण कब से हैं और कितने गंभीर हैं? अगर तकलीफ़ अचानक बढ़े तो तुरंत नज़दीकी अस्पताल जाएं।")
-        follow = ["ये लक्षण कब से हैं?", "क्या आपको बुखार या कोई पुरानी बीमारी है?"]
-    else:
-        reply = (f"Based on what you've described, it may help to consult {names}. "
-                 "How long have you had these symptoms, and are they getting worse? "
-                 "If they suddenly get severe, go to the nearest hospital.")
-        follow = ["How long have you had these symptoms?", "Do you have fever or any long-term condition?"]
-    return {"reply": reply, "language": lang, "urgency": "routine", "specialties": specs,
-            "suggested_tests": tests[:3], "follow_up_questions": follow}
-
-
-def _emergency(flags: list[str], lang: str) -> dict:
+def _emergency(flags: list[str], lang: str, *, roman: bool = False) -> dict:
     if lang == "hi":
         reply = ("⚠️ आपके बताए लक्षण आपातकाल के हो सकते हैं। तुरंत 108 (एम्बुलेंस) या 112 पर कॉल करें, "
                  "या सबसे नज़दीकी 24×7 इमरजेंसी अस्पताल जाएं। अकेले न रहें।")
+    elif roman:
+        reply = ("⚠️ Yeh emergency ho sakti hai. Abhi 108 (ambulance) ya 112 par call karein, "
+                 "ya turant nazdeeki hospital ke emergency department mein jaayein. Akele na rahein.")
     else:
         reply = ("⚠️ What you describe could be an emergency. Call 108 (ambulance) or 112 now, or go to the "
                  "nearest 24×7 emergency department. Don't wait and don't stay alone.")
