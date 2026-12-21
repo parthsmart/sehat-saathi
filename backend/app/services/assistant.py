@@ -236,12 +236,16 @@ def _generate_and_review(messages: list[dict], lang: str, *, roman: bool = False
     return draft, f"{writer}, checked by {reviewer}"
 
 
-def claude_json(system: str, messages: list[dict], schema: dict, max_tokens: int = 4000) -> dict | None:
+def claude_json(system: str, messages: list[dict], schema: dict, max_tokens: int = 4000,
+                *, timeout: float | None = None) -> dict | None:
     """One structured-output call to Claude. Returns None on any failure so callers fall back to rules."""
     if not settings.use_llm:
         return None
     try:
-        response = _get_client().beta.messages.create(
+        client = _get_client()
+        if timeout is not None:
+            client = client.with_options(timeout=timeout, max_retries=0)
+        response = client.beta.messages.create(
             model=settings.llm_model,
             max_tokens=max_tokens,
             system=system,
