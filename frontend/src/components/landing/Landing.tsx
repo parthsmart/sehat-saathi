@@ -6,8 +6,9 @@ import { Component, useCallback, useEffect, useRef, useState, useSyncExternalSto
 import BrandMark from "@/components/BrandMark";
 import { LangSwitch } from "@/components/ui";
 import { track } from "@/lib/analytics";
+import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { COPY, GITHUB_URL, NHA_URL } from "./copy";
+import { COPY, FACTS, GITHUB_URL, NHA_URL } from "./copy";
 import "./landing.css";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
@@ -39,6 +40,13 @@ const onMotion = (cb: () => void) => { const m = matchMedia(MOTION); m.addEventL
 export default function Landing() {
   const { lang } = useT();
   const c = COPY[lang];
+  const [counts, setCounts] = useState({ cities: FACTS.cities, facilities: FACTS.facilities });
+  useEffect(() => {
+    api<{ counts: typeof counts }>("/api/model-card")
+      .then(({ counts: n }) => { if (n?.facilities > 0 && n.cities > 0) setCounts(n); })
+      .catch(() => {}); // keep the last checked counts
+  }, []);
+  const findNote = c.find.note.replace("{facilities}", counts.facilities.toLocaleString("en-IN")).replace("{cities}", String(counts.cities));
   const can3d = useSyncExternalStore(never, hasWebGL2, () => false);
   const still = useSyncExternalStore(onMotion, () => matchMedia(MOTION).matches, () => false);
   const lite = useSyncExternalStore(never, () => (navigator.hardwareConcurrency ?? 8) <= 4, () => false);
@@ -142,7 +150,7 @@ export default function Landing() {
           </div></div>
         </section>
         <section className="lp-sec">
-          <div className="lp-text"><div className="lp-in"><h2>{c.find.h}</h2><p>{c.find.p}</p><p className="lp-note">{c.find.note}</p></div></div>
+          <div className="lp-text"><div className="lp-in"><h2>{c.find.h}</h2><p>{c.find.p}</p><p className="lp-note">{findNote}</p></div></div>
         </section>
         <section className="lp-sec lp-last">
           <div className="lp-text"><div className="lp-in">
