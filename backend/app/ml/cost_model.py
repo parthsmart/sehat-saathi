@@ -14,8 +14,10 @@ from __future__ import annotations
 from ..data.cghs import RATES as CGHS
 
 import json
+import logging
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -35,7 +37,8 @@ NUM_FEATURES = ["city_tier", "nabh", "comorbid", "base_cost_log"]
 QUANTILES = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
 AGE_BANDS = ["0-17", "18-40", "41-60", "60+"]
 AGE_EFFECT = {"0-17": 0.95, "18-40": 1.0, "41-60": 1.08, "60+": 1.2}
-VERSION = 6
+VERSION = 6  # after changing this or the city data, run: python -m scripts.bundle_cost_model
+BUNDLED = Path(__file__).with_name("cost_model.joblib")
 TARGET_ROWS = 160_000
 FEATURE_LABELS = {"procedure_code": "Treatment", "proc_category": "Treatment type", "hospital_category": "Hospital type",
                   "room": "Room category", "age_band": "Age", "city_tier": "City tier", "nabh": "NABH accreditation",
@@ -219,17 +222,23 @@ def _pmjay_check(db: Session, cm: CostModel) -> dict:
 _model: CostModel | None = None
 
 
+def _load(path: Path) -> CostModel | None:
+    if not path.exists():
+        return None
+    try:
+        m = joblib.load(path)
+    except Exception:  # pickled by an older version of the code
+        logging.getLogger(__name__).warning("Could not load the cost model at %s", path, exc_info=True)
+        return None
+    return m if getattr(m, "version", 0) == VERSION else None
+
+
 def get_model(db: Session) -> CostModel:
     global _model
     if _model is None:
-        path = settings.model_dir / "cost_model.joblib"
-        m = None
-        if path.exists():
-            try:
-                m = joblib.load(path)
-            except Exception:  # pickled by an older version of the code
-                m = None
-        _model = m if m is not None and getattr(m, "version", 0) == VERSION else train(db)
+        # A model trained on this machine wins, then the one shipped with the code. Training is the last
+        # resort: it slows the start and gives slightly different prices on each database.
+        _model = (_load(settings.model_dir / "cost_model.joblib") or _load(BUNDLED)) or train(db)
     return _model
 
 

@@ -120,7 +120,7 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-The first start builds the database from the OpenStreetMap snapshot (104 cities, 9,655 selected OSM records (9,638 distinct OSM IDs)) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
+The first start builds the database from the OpenStreetMap snapshot (104 cities, 9,655 selected OSM records (9,638 distinct OSM IDs)) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, in about 30–60 seconds. The cost model ships ready-trained; after changing it or the city data, run `python -m scripts.bundle_cost_model` from `backend/`. API docs are at http://localhost:8000/docs.
 
 **AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 

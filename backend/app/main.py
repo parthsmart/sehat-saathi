@@ -18,7 +18,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed(db)
-        cost_model.get_model(db)  # loads, or trains on first run (~10–30 s)
+        cost_model.get_model(db)  # loads the shipped model
     triage_model.get_model()  # symptom classifier: loads, or trains in a few seconds
     yield
 
