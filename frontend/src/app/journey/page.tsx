@@ -31,6 +31,7 @@ type Result = {
   assumptions: { transport_label: string; rate_per_km: number; rate_basis: string; outstation_km: number;
     lodging_per_night: number; food_per_day: number; note: string };
   label: string;
+  savings?: null | { text: string | null; text_hi: string | null; vs_most_expensive?: { hospital_id: number; name: string; rupees: number; km_closer: number } | null };
 };
 type Parsed = {
   procedure_code: string | null; city: string | null; budget_inr: number | null; patient: string | null;
@@ -48,8 +49,8 @@ const TRANSPORT = [
 ] as const;
 const MEDICAL = new Set(["consultation", "tests", "procedure", "medicines", "follow_up"]);
 const SEG_COLOR: Record<string, string> = {
-  procedure: "#0F766E", consultation: "#5EEAD4", tests: "#2DD4BF", medicines: "#14B8A6", follow_up: "#0D9488",
-  travel: "#2563EB", stay: "#F59E0B", food: "#FCD34D",
+  procedure: "#213fc0", consultation: "#8aa6ff", tests: "#5c80ff", medicines: "#b8c9ff", follow_up: "#3a62f5",
+  travel: "#ff9a6b", stay: "#ffc53d", food: "#ffe08a",
 };
 
 export default function Journey() {
@@ -142,15 +143,17 @@ export default function Journey() {
   const twistProc = twist ? options.find((o) => o.id === twist.cheapest_procedure_id) : undefined;
   const twistTotal = twist ? options.find((o) => o.id === twist.cheapest_total_id) : undefined;
 
-  // Savings are compared with the option a family would otherwise pick, never with the priciest one.
+  // Savings are compared with the option a family would otherwise pick; the server's "most expensive" line is only a last resort.
   const savings = useMemo(() => {
     if (!rec) return null;
     if (twistProc && rec.id === twist?.cheapest_total_id && twistProc.total > rec.total)
       return t("j.savingsTwist", { x: inr(twistProc.total - rec.total), name: twistProc.name });
     const next = options[options.indexOf(rec) + 1];
     if (next && next.total > rec.total) return t("j.savingsNext", { x: inr(next.total - rec.total), name: next.name });
-    return null;
-  }, [rec, options, twist, twistProc, t]);
+    // The server's line describes its own first result, which may not be ours once the budget reorders the list.
+    const sv = res?.savings;
+    return sv?.text && rec.id === res?.results[0]?.id ? pick(lang, sv.text, sv.text_hi ?? sv.text) : null;
+  }, [rec, options, twist, twistProc, t, res, lang]);
 
   async function save(o: Option) {
     setSaving(true);
@@ -267,29 +270,40 @@ export default function Journey() {
   const emergency = parsed?.emergency;
   const engineNote = parsed ? (parsed.engine === "rules" ? t("j.rulesOnly") : t("j.aiChecked")) : "";
 
-  return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="page-title">{t("j.title")}</h1>
-        <p className="page-sub mt-1.5">{t("j.sub")}</p>
-      </header>
+  const summary: { k: string; v: string }[] = [
+    { k: t("j.treatment"), v: procName(code) },
+    { k: t("j.city"), v: city },
+    { k: t("c.budget"), v: inr(budget) },
+    { k: t("j.distance"), v: `≤ ${distance} ${t("c.km")}` },
+    { k: t("j.transport"), v: transportLabel },
+  ];
 
-      <section className="card" aria-labelledby="need-l">
-        <form onSubmit={(e) => { e.preventDefault(); understand(text); }}>
-          <label id="need-l" className="label" htmlFor="need">{t("j.describe")}</label>
-          <div className="mt-1.5 flex gap-2">
-            <input id="need" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("j.placeholder")} />
-            <VoiceButton lang={lang} onText={(s) => setText((p) => (p ? p + " " : "") + s)} />
-            <button className="btn shrink-0" disabled={parsing || !text.trim()}>
-              <Sparkles size={17} aria-hidden /><span className="hidden sm:inline">{parsing ? t("j.understanding") : t("j.understand")}</span>
-            </button>
-          </div>
+  return (
+    <div className="space-y-8">
+      <header className="max-w-[820px]">
+        <h1 className="text-[28px] font-semibold leading-tight sm:text-[34px]">{t("j.title")}</h1>
+        <p className="mt-1.5 text-[15.5px] text-sub">{t("j.sub")}</p>
+        <form className="mt-5 flex items-end gap-2 rounded-2xl border border-line-strong bg-surface p-2 shadow-[0_1px_2px_rgba(17,28,74,.06),0_12px_32px_-12px_rgba(17,28,74,.16)] focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100"
+          onSubmit={(e) => { e.preventDefault(); understand(text); }}>
+          <label id="need-l" className="sr-only" htmlFor="need">{t("j.describe")}</label>
+          <input id="need" className="min-h-11 min-w-0 flex-1 bg-transparent px-2.5 text-[16px] text-ink outline-none placeholder:text-muted"
+            value={text} onChange={(e) => setText(e.target.value)} placeholder={t("j.placeholder")} />
+          <VoiceButton lang={lang} onText={(s) => setText((p) => (p ? p + " " : "") + s)} />
+          <button className="btn shrink-0" disabled={parsing || !text.trim()}>
+            <Sparkles size={17} aria-hidden /><span className="hidden sm:inline">{parsing ? t("j.understanding") : t("j.understand")}</span>
+          </button>
         </form>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[t("home.ex1"), t("home.ex2"), t("home.ex3")].map((ex) => (
-            <button key={ex} type="button" className="chip-gray min-h-9 text-left" onClick={() => understand(ex)}>{ex}</button>
-          ))}
-        </div>
+        {!parsed && (
+          <ul className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            {[t("home.ex1"), t("home.ex2"), t("home.ex3")].map((ex) => (
+              <li key={ex}>
+                <button type="button" onClick={() => understand(ex)}
+                  className="min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-4 text-left text-[14px] text-body transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+                  lang={/[ऀ-ॿ]/.test(ex) ? "hi" : undefined}>{ex}</button>
+              </li>
+            ))}
+          </ul>
+        )}
         {parseErr && <div className="mt-3"><ErrorState onRetry={() => understand(text)} /></div>}
 
         {emergency && (
@@ -306,7 +320,7 @@ export default function Journey() {
           </div>
         )}
         {parsed && !emergency && (
-          <div className="mt-4 rounded-xl bg-surface-2 p-4">
+          <div className="mt-4 rounded-2xl border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[14px] font-semibold text-ink">{t("j.understood")}</p>
               <p className="flex items-center gap-1.5 text-[12.5px] text-sub"><BadgeCheck size={15} aria-hidden className="text-brand-700" />{engineNote}</p>
@@ -331,32 +345,28 @@ export default function Journey() {
             )}
           </div>
         )}
-      </section>
+      </header>
 
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-        {/* Desktop preferences */}
-        <aside className="hidden lg:block" aria-labelledby="prefs-h">
-          <div className="card sticky top-6">
-            <h2 id="prefs-h" className="section-title mb-4">{t("j.prefs")}</h2>
-            {prefs}
-          </div>
-        </aside>
+      {/* What we are planning for, in one line. Everything else hides behind Adjust. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-line py-3.5">
+        <dl className="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-2">
+          {summary.map((x) => (
+            <div key={x.k} className="min-w-0">
+              <dt className="text-[12.5px] text-muted">{x.k}</dt>
+              <dd className="num truncate text-[15px] font-semibold text-ink">{x.v}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" className="btn-ghost shrink-0" onClick={() => setSheet(true)} aria-haspopup="dialog">
+          <SlidersHorizontal size={17} aria-hidden />{t("j.adjust")}
+        </button>
+      </div>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title={t("j.editPrefs")} side="center"
+        footer={<button className="btn w-full" onClick={() => setSheet(false)}>{t("j.done")}{options.length ? ` (${options.length})` : ""}</button>}>
+        {prefs}
+      </Sheet>
 
-        {/* Mobile preferences summary */}
-        <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 lg:hidden">
-          <div className="min-w-0 flex-1 text-[13.5px] leading-snug">
-            <p className="truncate font-semibold text-ink">{procName(code)}</p>
-            <p className="truncate text-sub">{city} · {inr(budget)} · {distance} {t("c.km")} · {transportLabel}</p>
-          </div>
-          <button type="button" className="btn-ghost shrink-0" onClick={() => setSheet(true)} aria-haspopup="dialog">
-            <SlidersHorizontal size={17} aria-hidden />{t("j.edit")}
-          </button>
-        </div>
-        <Sheet open={sheet} onClose={() => setSheet(false)} title={t("j.editPrefs")}
-          footer={<button className="btn w-full" onClick={() => setSheet(false)}>{t("j.done")}{options.length ? ` (${options.length})` : ""}</button>}>
-          {prefs}
-        </Sheet>
-
+      <div>
         <section className="min-w-0 space-y-6" aria-live="polite" aria-busy={loading}>
           {err && <ErrorState onRetry={() => setReload((n) => n + 1)} />}
           {loading && !res && (
@@ -364,7 +374,7 @@ export default function Journey() {
           )}
           {res && options.length === 0 && (
             <div className="card"><EmptyState icon={SearchX} title={t("j.noMatch")} body={t("j.noMatchSub")}
-              action={<button className="btn-ghost lg:hidden" onClick={() => setSheet(true)}>{t("j.editPrefs")}</button>} /></div>
+              action={<button className="btn-ghost" onClick={() => setSheet(true)}>{t("j.editPrefs")}</button>} /></div>
           )}
 
           {rec && (

@@ -32,7 +32,7 @@ export default function Assistant() {
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition((p) => setLoc({ lat: p.coords.latitude, lng: p.coords.longitude }), () => {});
   }, []);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, loading]);
+  useEffect(() => { if (msgs.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, loading]);
 
   async function send(text: string, history = msgs) {
     if (!text.trim() || loading) return;
@@ -60,12 +60,25 @@ export default function Assistant() {
   }
 
   const examples = [t("a.ex1"), t("a.ex2"), t("a.ex3"), t("a.ex4")];
+  const empty = msgs.length === 0;
+  const composer = (
+    <form onSubmit={(e) => { e.preventDefault(); send(input); }}
+      className="flex items-end gap-2 rounded-2xl border border-line-strong bg-surface p-2 shadow-[0_1px_2px_rgba(17,28,74,.06),0_12px_32px_-12px_rgba(17,28,74,.16)] focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100">
+      <label htmlFor="msg" className="sr-only">{t("a.placeholder")}</label>
+      <textarea id="msg" rows={empty ? 2 : 1} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("a.placeholder")}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
+        className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted" />
+      <VoiceButton lang={lang} onText={(s) => setInput((p) => (p ? p + " " : "") + s)} />
+      <button className="btn h-11 w-11 shrink-0 px-0" disabled={loading || !input.trim()} aria-label={t("a.send")}><SendHorizontal size={19} aria-hidden /></button>
+    </form>
+  );
+
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-56px-var(--bottom-nav-h)-env(safe-area-inset-bottom)-48px)] max-w-3xl flex-col lg:h-[calc(100dvh-64px-48px)]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+      <header className={`flex flex-wrap items-center justify-between gap-3 pb-3 ${empty ? "" : "border-b border-line"}`}>
         <div className="min-w-0">
-          <h1 className="text-[20px] font-semibold">{t("a.title")}</h1>
+          <h1 className={empty ? "sr-only" : "text-[20px] font-semibold"}>{t("a.title")}</h1>
           {aiOn !== null && (
             <p className={`mt-0.5 flex items-center gap-1.5 text-[12.5px] ${aiOn ? "text-ok" : "text-sub"}`} title={aiOn ? undefined : t("a.basicHelp")}>
               <span className={`h-2 w-2 rounded-full ${aiOn ? "bg-ok" : "bg-line-strong"}`} aria-hidden />
@@ -84,25 +97,25 @@ export default function Assistant() {
         </div>
       </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto py-5" role="log" aria-live="polite" aria-busy={loading}>
-        {msgs.length === 0 && (
-          <div className="anim-rise">
-            <div className="flex gap-3">
-              <BrandMark size={36} className="shrink-0" />
-              <div className="rounded-2xl rounded-tl-md bg-surface px-4 py-3 shadow-card">
-                <p className="text-[15px] text-ink">{t("a.welcome")}</p>
-                <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-sub"><ShieldCheck size={14} aria-hidden className="text-ok" />{t("a.limits")}</p>
-              </div>
-            </div>
-            <div className="mt-5 grid gap-2 pl-12 sm:grid-cols-2">
+      <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden ${empty ? "py-1" : "space-y-5 py-5"}`} role="log" aria-live="polite" aria-busy={loading}>
+        {empty && (
+          <div className="anim-rise mx-auto flex min-h-full max-w-[720px] flex-col justify-center pb-4 pr-1 sm:pb-[8vh]">
+            <BrandMark size={44} />
+            <h2 className="mt-5 text-[30px] font-semibold leading-tight sm:text-[38px]">{t("a.heroQ")}</h2>
+            <p className="mt-2 max-w-[56ch] text-[16px] text-sub">{t("a.welcome")}</p>
+            <div className="mt-6">{composer}</div>
+            <ul className="mt-4 flex flex-wrap gap-2">
               {examples.map((e) => (
-                <button key={e} onClick={() => send(e)}
-                  className="min-h-12 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left text-[14px] text-body hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
-                  lang={/[ऀ-ॿ]/.test(e) ? "hi" : undefined}>
-                  {e}
-                </button>
+                <li key={e}>
+                  <button type="button" onClick={() => send(e)}
+                    className="min-h-10 rounded-full border border-line bg-surface px-4 text-left text-[14px] text-body transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+                    lang={/[ऀ-ॿ]/.test(e) ? "hi" : undefined}>
+                    {e}
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
+            <p className="mt-8 flex items-start gap-2 text-[13px] text-sub"><ShieldCheck size={15} aria-hidden className="mt-0.5 shrink-0 text-ok" />{t("a.limits")} {t("footer.disclaimer")}</p>
           </div>
         )}
 
@@ -156,16 +169,12 @@ export default function Assistant() {
         <div ref={end} />
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); send(input); }}
-        className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 shadow-card focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100">
-        <label htmlFor="msg" className="sr-only">{t("a.placeholder")}</label>
-        <textarea id="msg" rows={1} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("a.placeholder")}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-          className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted" />
-        <VoiceButton lang={lang} onText={(s) => setInput((p) => (p ? p + " " : "") + s)} />
-        <button className="btn h-11 w-11 shrink-0 px-0" disabled={loading || !input.trim()} aria-label={t("a.send")}><SendHorizontal size={19} aria-hidden /></button>
-      </form>
-      <p className="mt-2 text-center text-[12px] text-muted">{t("footer.disclaimer")}</p>
+      {!empty && (
+        <div className="pb-1">
+          {composer}
+          <p className="mt-2 text-center text-[12px] text-muted">{t("footer.disclaimer")}</p>
+        </div>
+      )}
     </div>
   );
 }

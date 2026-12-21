@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BrainCircuit, Database, IndianRupee, RefreshCw, ShieldAlert } from "lucide-react";
 import { api, Facility } from "@/lib/api";
@@ -62,9 +63,12 @@ export default function Admin() {
           <h1 className="page-title">{t("ad.title")}</h1>
           <p className="page-sub mt-1.5">{t("ad.sub")}</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Link href="/about-estimates" className="btn-ghost">{L("Model card", "मॉडल कार्ड")}</Link>
         <button className="btn-ghost" onClick={retrain} disabled={busy}>
           <RefreshCw size={16} aria-hidden className={busy && "animate-spin motion-reduce:animate-none" || ""} />{busy ? L("Retraining…", "ट्रेन हो रहा है…") : L("Retrain cost model", "कॉस्ट मॉडल दोबारा ट्रेन करें")}
         </button>
+        </div>
       </header>
 
       {err && <ErrorState onRetry={loadStats} />}

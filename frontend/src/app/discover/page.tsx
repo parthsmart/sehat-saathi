@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ExternalLink, LocateFixed, MapPin, Phone, SlidersHorizontal, X } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, LocateFixed, MapPin, Phone, SlidersHorizontal, X } from "lucide-react";
 import { api, Facility, inr } from "@/lib/api";
 import { useCities, useGeo, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
@@ -51,6 +51,8 @@ export default function Discover() {
     setF((x) => ({ ...x, specialty: p.get("specialty") ?? "", emergency: p.get("emergency") === "1" }));
     if (p.get("mode") === "doctors") setMode("doc");
     if (p.get("emergency") === "1") locate();
+    const hospital = Number(p.get("hospital"));
+    if (hospital > 0) open({ id: hospital });
   }, []);
 
   useEffect(() => {
@@ -180,25 +182,6 @@ export default function Discover() {
 
   const filters = (
     <div className="space-y-4">
-      <div role="group" aria-label={t("d.mode")} className="seg grid-cols-2">
-        <button type="button" className="seg-btn" aria-pressed={mode === "hosp"} onClick={() => switchMode("hosp")}>{t("d.modeHosp")}</button>
-        <button type="button" className="seg-btn" aria-pressed={mode === "doc"} onClick={() => switchMode("doc")}>{t("d.modeDoc")}</button>
-      </div>
-      <div>
-        <label className="label" htmlFor="d-city">{t("d.city")}</label>
-        <select id="d-city" className="input mt-1.5" value={city} onChange={(e) => { setCity(e.target.value); setFromGps(false); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
-          {cities.map((c) => <option key={c.name}>{c.name}</option>)}
-        </select>
-        <button type="button" onClick={locate} disabled={geo.status === "locating"} className="btn-quiet mt-1 px-0">
-          <LocateFixed size={16} aria-hidden className={geo.status === "locating" ? "animate-pulse" : ""} />{geo.status === "locating" ? t("d.locating") : t("d.locate")}
-        </button>
-        <div aria-live="polite">
-          {geoMsg[geo.status] && <p className="hint text-warn">{t(geoMsg[geo.status]!)}</p>}
-          {fromGps && geo.status === "ok" && geo.nearest && (geo.nearest.covered
-            ? <p className="hint">{t("d.nearCovered", { city: geo.nearest.city })}</p>
-            : <p className="hint">{t("d.nearOutside", { km: Math.round(geo.nearest.distance_km), city: geo.nearest.city })}</p>)}
-        </div>
-      </div>
       <div>
         <label className="label" htmlFor="d-spec">{t("d.specialty")}</label>
         <select id="d-spec" className="input mt-1.5" value={f.specialty} onChange={(e) => set("specialty", e.target.value)}>
@@ -233,13 +216,41 @@ export default function Discover() {
         <p className="label" aria-hidden>{t("d.within", { n: f.max_distance_km })}</p>
         <Range min={2} max={60} value={f.max_distance_km} onChange={(v) => set("max_distance_km", v)} label={t("d.within", { n: f.max_distance_km })} valueText={`${f.max_distance_km} km`} />
       </div>
-      {mode === "hosp" && <fieldset className="space-y-1">
-        {([["emergency", "d.em"], ["pmjay", "d.pmjay"], ["nabh", "d.nabh"]] as const).map(([k, label]) => (
-          <label key={k} className="flex min-h-11 items-center gap-3 text-[14px] text-body">
-            <input type="checkbox" checked={f[k]} onChange={(e) => set(k, e.target.checked)} />{t(label)}
-          </label>
+    </div>
+  );
+
+  const pill = (on: boolean) => `inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-[14px] transition-colors ${on
+    ? "border-brand-300 bg-brand-50 font-medium text-brand-800" : "border-line bg-surface text-body hover:border-line-strong"}`;
+
+  const toolbar = (
+    <div className="space-y-2">
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 *:shrink-0 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        <div role="group" aria-label={t("d.mode")} className="seg grid-cols-2">
+          <button type="button" className="seg-btn px-4" aria-pressed={mode === "hosp"} onClick={() => switchMode("hosp")}>{t("d.modeHosp")}</button>
+          <button type="button" className="seg-btn px-4" aria-pressed={mode === "doc"} onClick={() => switchMode("doc")}>{t("d.modeDoc")}</button>
+        </div>
+        <label className="sr-only" htmlFor="d-city">{t("d.city")}</label>
+        <select id="d-city" className="input w-auto min-w-[150px] rounded-full" value={city} onChange={(e) => { setCity(e.target.value); setFromGps(false); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
+          {cities.map((c) => <option key={c.name}>{c.name}</option>)}
+        </select>
+        <button type="button" onClick={locate} disabled={geo.status === "locating"} className={pill(fromGps && geo.status === "ok")}>
+          <LocateFixed size={16} aria-hidden className={geo.status === "locating" ? "animate-pulse" : ""} />{geo.status === "locating" ? t("d.locating") : t("d.locate")}
+        </button>
+        {mode === "hosp" && ([["emergency", "d.em"], ["pmjay", "d.pmjay"], ["nabh", "d.nabh"]] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={f[k]} onClick={() => set(k, !f[k])} className={pill(f[k])}>
+            {f[k] && <Check size={15} aria-hidden />}{t(label)}
+          </button>
         ))}
-      </fieldset>}
+        <button type="button" className={pill(false)} onClick={() => setSheet(true)} aria-haspopup="dialog">
+          <SlidersHorizontal size={16} aria-hidden />{t("d.filters")}{activeCount > 0 && <span className="num rounded-full bg-brand-700 px-1.5 text-[11px] text-white">{activeCount}</span>}
+        </button>
+      </div>
+      <div aria-live="polite">
+        {geoMsg[geo.status] && <p className="hint text-warn">{t(geoMsg[geo.status]!)}</p>}
+        {fromGps && geo.status === "ok" && geo.nearest && (geo.nearest.covered
+          ? <p className="hint">{t("d.nearCovered", { city: geo.nearest.city })}</p>
+          : <p className="hint">{t("d.nearOutside", { km: Math.round(geo.nearest.distance_km), city: geo.nearest.city })}</p>)}
+      </div>
     </div>
   );
 
@@ -251,15 +262,13 @@ export default function Discover() {
           {(mode === "doc" ? docs : results) && <p className="page-sub mt-1.5" aria-live="polite">{mode === "doc" ? t("d.docResults", { n: shownCount }) : t("d.results", { n: shownCount })} · {fromGps ? t("d.nearYou") : city}</p>}
         </div>
         <div className="flex gap-2 lg:hidden">
-          <button type="button" className="btn-ghost" onClick={() => setSheet(true)}>
-            <SlidersHorizontal size={17} aria-hidden />{t("d.filters")}{activeCount > 0 && <span className="num rounded-full bg-brand-700 px-1.5 text-[11px] text-white">{activeCount}</span>}
-          </button>
           {mode === "hosp" && <div role="group" aria-label={t("d.map")} className="seg grid-cols-2">
             <button type="button" className="seg-btn px-3" aria-pressed={view === "list"} onClick={() => setView("list")}>{t("d.list")}</button>
             <button type="button" className="seg-btn px-3" aria-pressed={view === "map"} onClick={() => setView("map")}>{t("d.map")}</button>
           </div>}
         </div>
       </header>
+      {toolbar}
 
       {f.emergency && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-bad px-4 py-3 text-white">
@@ -269,9 +278,7 @@ export default function Discover() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="card hidden h-fit lg:block" aria-label={t("d.filters")}>{filters}</aside>
-
+      <div>
         <div className="min-w-0 space-y-4">
           {err && <ErrorState onRetry={mode === "doc" ? loadDocs : load} />}
           {mode === "doc" ? (
@@ -298,11 +305,11 @@ export default function Discover() {
               <p className="hint">{t("d.docNote")}</p>
             </>
           ) : <>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <div className={`${view === "map" ? "" : "hidden"} lg:block xl:order-2`}>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <div className={`${view === "map" ? "" : "hidden"} lg:block lg:order-2`}>
               {center && <div className="relative z-0 overflow-hidden rounded-2xl border border-line"><FacilityMap center={center} facilities={shown ?? []} onSelect={open} /></div>}
             </div>
-            <section className={`card p-0 ${view === "list" ? "" : "hidden"} lg:block xl:max-h-[420px] xl:overflow-y-auto`} aria-label={t("d.list")}>
+            <section className={`card p-0 ${view === "list" ? "" : "hidden"} lg:block lg:max-h-[460px] lg:overflow-y-auto`} aria-label={t("d.list")}>
               {liveState === "loading" && <p className="hint border-b border-line px-4 py-2.5" aria-live="polite">{t("d.liveLoading")}</p>}
               {liveState === "error" && <p className="hint border-b border-line px-4 py-2.5 text-warn">{t("d.liveError")}</p>}
               {shown === null ? (
@@ -405,7 +412,7 @@ export default function Discover() {
         </div>
       </div>
 
-      <Sheet open={sheet} onClose={() => setSheet(false)} title={t("d.filters")}>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title={t("d.filters")} side="center">
         {filters}
         <button className="btn mt-5 w-full" onClick={() => setSheet(false)}>{mode === "doc" ? t("d.docResults", { n: shownCount }) : t("d.results", { n: shownCount })}</button>
       </Sheet>

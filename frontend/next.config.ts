@@ -6,7 +6,7 @@ const androidExport =
   process.env.npm_lifecycle_event === "build:android" || process.env.ANDROID_EXPORT === "1";
 
 const nextConfig: NextConfig = androidExport
-  ? { output: "export", images: { unoptimized: true }, trailingSlash: true }
+  ? { output: "export", images: { unoptimized: true }, trailingSlash: true, env: { NEXT_PUBLIC_ANDROID: "1" } }
   : {};
 
 export default nextConfig;

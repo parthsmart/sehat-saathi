@@ -1,0 +1,128 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { api, inr } from "@/lib/api";
+import { pick, useT } from "@/lib/i18n";
+import { ErrorState, Skeleton } from "@/components/ui";
+
+type Card = {
+  name?: string; what_it_does?: string; what_it_does_hi?: string; model?: string;
+  training_data?: string; training_data_hi?: string;
+  data_sources?: { name: string; kind: "real" | "synthetic"; source: string; url?: string }[];
+  counts?: Record<string, number>;
+  performance?: Partial<{ median_error: string; baseline_median_error: string; mean_absolute_error_inr: number; range_coverage: string; test_hospitals: number; training_rows: number; split: string }>;
+  performance_note?: string | null;
+  intended_use?: string[]; not_for?: string[]; limitations?: string[]; safety?: string | null; label?: string | null;
+};
+
+const COUNT_LABEL: Record<string, [string, string]> = {
+  cities: ["cities", "शहर"], facilities: ["facilities", "अस्पताल व क्लिनिक"], facilities_from_openstreetmap: ["from OpenStreetMap", "OpenStreetMap से"],
+  doctors: ["doctor listings", "डॉक्टर सूची"], treatments: ["treatments", "इलाज"], treatments_with_pmjay_rate: ["with a PM-JAY rate", "PM-JAY दर वाले"],
+};
+
+export default function AboutEstimates() {
+  const { lang } = useT();
+  const L = (en: string, hi: string) => pick(lang, en, hi);
+  const [c, setC] = useState<Card | null>(null);
+  const [err, setErr] = useState(false);
+  const load = () => { setErr(false); api<Card>("/api/model-card").then(setC).catch(() => setErr(true)); };
+  useEffect(load, []);
+  const p = c?.performance ?? {};
+  const stats: [string, string | undefined][] = [
+    [L("Typical error on simulated test bills", "सिम्युलेटेड टेस्ट बिलों पर सामान्य गलती"), p.median_error],
+    [L("A plain price list would be off by", "सिर्फ़ दर-सूची से गलती होती"), p.baseline_median_error],
+    [L("Simulated test bills inside our range", "सिम्युलेटेड टेस्ट बिल हमारी रेंज में"), p.range_coverage],
+    [L("Average miss in rupees", "रुपयों में औसत अंतर"), p.mean_absolute_error_inr != null ? inr(p.mean_absolute_error_inr) : undefined],
+  ];
+
+  return (
+    <article className="mx-auto max-w-[760px] space-y-10">
+      <header>
+        <Link href="/estimate" className="inline-flex items-center gap-1.5 text-[14px] text-sub hover:text-ink"><ArrowLeft size={16} aria-hidden />{L("Back to cost estimate", "खर्च के अनुमान पर वापस")}</Link>
+        <h1 className="mt-4 text-[30px] font-semibold leading-tight sm:text-[38px]">{L("How we make these estimates", "हम ये अनुमान कैसे बनाते हैं")}</h1>
+        {c?.what_it_does && <p className="mt-3 text-[17px] leading-relaxed text-body">{pick(lang, c.what_it_does, c.what_it_does_hi ?? c.what_it_does)}</p>}
+      </header>
+
+      {err && <ErrorState onRetry={load} />}
+      {!c && !err && <div className="space-y-3"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-24 w-full" /></div>}
+
+      {c && <>
+        {stats.some(([, v]) => v) && (
+          <section aria-labelledby="perf-h">
+            <h2 id="perf-h" className="text-[20px] font-semibold">{L("How close it gets", "कितना सटीक है")}</h2>
+            <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+              {stats.filter(([, v]) => v).map(([k, v]) => (
+                <div key={k} className="flex flex-col-reverse justify-end bg-surface p-5">
+                  <dt className="mt-2 text-[13.5px] text-sub">{k}</dt>
+                  <dd className="num text-[28px] font-bold leading-none text-ink">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            {c.performance_note && <p className="mt-3 text-[14px] leading-relaxed text-sub">{c.performance_note}</p>}
+          </section>
+        )}
+
+        {(c.training_data || c.model) && (
+          <section aria-labelledby="data-h" className="space-y-3">
+            <h2 id="data-h" className="text-[20px] font-semibold">{L("What it learned from", "इसने किससे सीखा")}</h2>
+            {c.training_data && <p className="text-[15.5px] leading-relaxed text-body">{pick(lang, c.training_data, c.training_data_hi ?? c.training_data)}</p>}
+            {c.model && <p className="text-[14px] text-sub">{c.model}{p.training_rows ? ` · ${p.training_rows.toLocaleString("en-IN")} ${L("training rows", "ट्रेनिंग पंक्तियाँ")}` : ""}{p.split ? ` · ${p.split}` : ""}</p>}
+          </section>
+        )}
+
+        {c.data_sources && c.data_sources.length > 0 && (
+          <section aria-labelledby="src-h">
+            <h2 id="src-h" className="text-[20px] font-semibold">{L("Sources", "स्रोत")}</h2>
+            <ul className="mt-3 divide-y divide-line border-y border-line">
+              {c.data_sources.map((d) => (
+                <li key={d.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-[14.5px]">
+                  <span className="font-medium text-ink">{d.name}</span>
+                  <span className="flex items-center gap-2 text-sub">
+                    <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${d.kind === "real" ? "bg-ok-bg text-ok" : "bg-[#fff4d6] text-[#8a5a00]"}`}>{d.kind === "real" ? L("Real", "असली") : L("Simulated", "सिम्युलेटेड")}</span>
+                    {d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-ink">{d.source}<ArrowUpRight size={13} aria-hidden /></a> : d.source}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {c.counts && (
+              <p className="mt-3 text-[14px] text-sub">
+                {Object.entries(c.counts).filter(([k]) => COUNT_LABEL[k]).map(([k, v]) => `${v.toLocaleString("en-IN")} ${pick(lang, ...COUNT_LABEL[k])}`).join(" · ")}
+              </p>
+            )}
+          </section>
+        )}
+
+        <section className="grid gap-8 sm:grid-cols-2">
+          {c.intended_use && c.intended_use.length > 0 && (
+            <div>
+              <h2 className="text-[17px] font-semibold">{L("Good for", "किसके लिए ठीक")}</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14.5px] text-body">{c.intended_use.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+          {c.not_for && c.not_for.length > 0 && (
+            <div>
+              <h2 className="text-[17px] font-semibold">{L("Not for", "किसके लिए नहीं")}</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14.5px] text-body">{c.not_for.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+        </section>
+
+        {c.limitations && c.limitations.length > 0 && (
+          <section>
+            <h2 className="text-[20px] font-semibold">{L("Limits to keep in mind", "इन सीमाओं का ध्यान रखें")}</h2>
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-body">{c.limitations.map((x) => <li key={x}>{x}</li>)}</ul>
+          </section>
+        )}
+
+        {c.safety && (
+          <section className="rounded-2xl border border-line bg-surface-2 p-5">
+            <h2 className="text-[17px] font-semibold">{L("Safety", "सुरक्षा")}</h2>
+            <p className="mt-1.5 text-[14.5px] text-body">{c.safety}</p>
+          </section>
+        )}
+        {c.label && <p className="text-[13px] text-muted">{c.label}</p>}
+      </>}
+    </article>
+  );
+}
