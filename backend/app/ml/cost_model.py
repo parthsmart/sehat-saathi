@@ -35,7 +35,7 @@ NUM_FEATURES = ["city_tier", "nabh", "comorbid", "base_cost_log"]
 QUANTILES = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
 AGE_BANDS = ["0-17", "18-40", "41-60", "60+"]
 AGE_EFFECT = {"0-17": 0.95, "18-40": 1.0, "41-60": 1.08, "60+": 1.2}
-VERSION = 5
+VERSION = 6
 TARGET_ROWS = 160_000
 FEATURE_LABELS = {"procedure_code": "Treatment", "proc_category": "Treatment type", "hospital_category": "Hospital type",
                   "room": "Room category", "age_band": "Age", "city_tier": "City tier", "nabh": "NABH accreditation",
@@ -49,6 +49,11 @@ def _room_effect(proc_category: str, room: str) -> float:
     uplift = ROOM_MULT[room] - 1
     # Indian hospitals often scale other charges with room category too (~30% pass-through)
     return 1 + share * uplift + (1 - share) * uplift * 0.3
+
+
+def _facility_group(h: Hospital) -> str:
+    """A single OSM facility may be seeded in two overlapping 15 km city searches."""
+    return h.osm_id or f"local/{h.id}"
 
 
 def generate_bills(db: Session, per_price: int | None = None, seed: int = 7) -> pd.DataFrame:
@@ -73,7 +78,7 @@ def generate_bills(db: Session, per_price: int | None = None, seed: int = 7) -> 
             rows.append({
                 "procedure_code": p.code, "proc_category": p.category, "hospital_category": h.category,
                 "room": room, "age_band": age, "city_tier": c.tier, "nabh": int(h.nabh),
-                "comorbid": comorbid, "base_cost_log": math.log(p.base_cost), "total": total, "hospital_id": h.id,
+                "comorbid": comorbid, "base_cost_log": math.log(p.base_cost), "total": total, "hospital_id": _facility_group(h),
             })
     return pd.DataFrame(rows)
 
@@ -100,7 +105,6 @@ class CostModel:
 def train(db: Session) -> CostModel:
     df = generate_bills(db)
     encoder = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
-    encoder.fit(df[CAT_FEATURES])
     # Split by hospital: 70% train, 10% calibration, 20% test
     gss = GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=0)
     tr_idx, rest_idx = next(gss.split(df, groups=df["hospital_id"]))
@@ -108,6 +112,7 @@ def train(db: Session) -> CostModel:
     gss2 = GroupShuffleSplit(n_splits=1, test_size=2 / 3, random_state=1)
     cal_idx, te_idx = next(gss2.split(rest, groups=rest["hospital_id"]))
     train_df, cal_df, test_df = df.iloc[tr_idx], rest.iloc[cal_idx], rest.iloc[te_idx]
+    encoder.fit(train_df[CAT_FEATURES])
     cat_mask = [True] * len(CAT_FEATURES) + [False] * len(NUM_FEATURES)
 
     cm = CostModel(encoder=encoder, models={}, support=df["procedure_code"].value_counts().to_dict(), metrics={})
@@ -143,6 +148,7 @@ def train(db: Session) -> CostModel:
 
     cm.metrics = {
         "rows": int(len(df)),
+        "distinct_facilities": int(df["hospital_id"].nunique()),
         "split": "by hospital: 70% train, 10% calibration, 20% test",
         "test_hospitals": int(test_df["hospital_id"].nunique()),
         "mape": float(np.mean(np.abs(p50 - yte) / yte)),
