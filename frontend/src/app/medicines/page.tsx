@@ -17,7 +17,7 @@ const L = {
   doneOf: ["{a} of {b} doses taken", "{b} में से {a} खुराक ली"], noDoses: ["No doses today", "आज कोई खुराक नहीं"],
   noDosesBody: ["Add your medicines or read a prescription to build your daily schedule.", "रोज़ का शेड्यूल बनाने के लिए दवा जोड़ें या पर्चा पढ़ें।"],
   asNeeded: ["Only when needed", "ज़रूरत पड़ने पर"], refill: ["Running low", "दवा खत्म होने वाली है"],
-  daysLeft: ["about {n} days left", "लगभग {n} दिन की बची"], appNote: ["The website cannot remind you while it is closed. Install the Sehat Saathi Android app for alarm-style reminders.", "वेबसाइट बंद होने पर याद नहीं दिला सकती। अलार्म जैसी याद के लिए सेहत साथी Android ऐप इंस्टॉल करें।"],
+  daysLeft: ["about {n} days left", "लगभग {n} दिन की बची"], appNote: ["Sehat Saathi shows your doses when you open it. It does not ring or send notifications yet, so set a phone alarm for important medicines.", "सेहत साथी खोलने पर आपकी दवाएं दिखाता है। अभी इसमें अलार्म या नोटिफिकेशन नहीं है, इसलिए ज़रूरी दवाओं के लिए फ़ोन में अलार्म लगाएं।"],
   add: ["Add medicine", "दवा जोड़ें"], name: ["Medicine name (as on the strip)", "दवा का नाम (पत्ते पर जैसा लिखा है)"], namePh: ["e.g. Telma 40 or Metformin", "जैसे Telma 40 या Metformin"],
   dose: ["Tablets each time", "हर बार कितनी गोली"], times: ["When", "कब"], custom: ["Other time", "दूसरा समय"],
   food: ["With food", "खाने के साथ"], before: ["Before food", "खाने से पहले"], after: ["After food", "खाने के बाद"], any: ["Any time", "कभी भी"],
