@@ -316,7 +316,7 @@ def test_private_extractors_and_judge(private_providers, monkeypatch, caplog, ju
             assert result["overall"] == "cant_verify"
         else:
             assert result["claims"][0]["agreed_by"] == ["gemini", "openrouter"]
-    assert Counter(calls) == {"gemini": 2, "groq": 2, "openrouter": 2}
+    assert Counter(calls) == {"gemini": 4, "groq": 2, "openrouter": 2}
     assert "PrivateCanary" not in caplog.text
 
 
@@ -337,7 +337,7 @@ def test_private_provider_errors(private_providers, failure, monkeypatch, caplog
 
     monkeypatch.setattr(llm.httpx, "post", post)
     assert fc.check(message)["overall"] == "cant_verify"
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert "PrivateCanary" not in caplog.text
 
 
@@ -357,12 +357,12 @@ def test_private_claude_and_context_reset(private_providers, monkeypatch, caplog
     monkeypatch.setattr(llm, "extractors", lambda: ["claude"])
     monkeypatch.setattr(assistant, "claude_json", claude)
     fc.check(private_providers)
-    assert calls == [True]
+    assert calls == [True, True]
     assert "PrivateCanary" not in caplog.text
     monkeypatch.setattr(llm, "_cache", OrderedDict())
     for _ in range(2):
         llm.call_many(["claude"], "ordinary", "public example")
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert "public example" in caplog.text
 
 
@@ -655,3 +655,92 @@ def test_shared_red_flag_combinations(message):
 ])
 def test_shared_context_controls(message):
     assert not fc.triage.red_flags(message)
+
+
+@pytest.mark.parametrize("message", [
+    "Dadi behosh ho gayi hain, kya karein",
+    "Wife is 8 months pregnant and bleeding a lot",
+    "Beta chhat se gir gaya, sir se khoon beh raha hai",
+    "बच्चे को दौरा पड़ रहा है",
+    "Crushing chest pressure!",
+    "No chest pain but cannot breathe",
+    "Someone has collapsed, what if they don't wake up?",
+])
+def test_rule_emergency_bypasses_ai(monkeypatch, message):
+    monkeypatch.setattr(fc.settings, "use_llm", True)
+    monkeypatch.setattr(llm, "extractors", lambda: pytest.fail("local emergency must return immediately"))
+    result = fc.check(message)
+    assert result["emergency"] and result["actions"][0]["phone"] == "112"
+
+
+@pytest.mark.parametrize("message", [
+    "Sugar normal hai, insulin band kar do.",
+    "Take aspirin for dengue",
+    "Replace your prescription with tea.",
+    "शुगर की गोली छोड़िए, करेला खाइए",
+])
+def test_medicine_priority(message):
+    out = fc.check(message)
+    assert out["overall"] == "dangerous"
+    assert out["actions"][0]["text"] == "Do not stop or change medicine without asking your doctor."
+    assert "scam" not in out["share_text"] and "धोखाधड़ी" not in out["share_text_hi"]
+    assert "1930" not in str(out["actions"]) and "Do not pay" not in str(out["actions"])
+
+
+def test_reporting_actions_only_for_financial_risks():
+    for msg in ("Forward to everyone", "A guaranteed cure!", "Offer valid today only"):
+        out = fc.check(msg)
+        assert "1930" not in str(out["actions"]) and "Do not pay" not in str(out["actions"])
+    combo = fc.check("Stop insulin. Send your PIN.")
+    assert combo["actions"][0]["text"] == fc.MEDICINE_ADVICE[0]
+    assert "1930" in str(combo["actions"]) and "scam" not in combo["share_text"]
+
+
+@pytest.mark.parametrize("label", [*fc.SAFETY, "emergency_now", "none"])
+def test_one_private_caution(monkeypatch, private_providers, label):
+    message = "Unlisted message for review"
+    seen = []
+
+    def mock(names, system, clean):
+        if system == fc.SAFETY_SYSTEM:
+            seen.append((names, clean))
+            return {names[0]: {"label": label, "quote": message, "advice": "invented by AI",
+                               "source_url": "invented by AI", "verdict": "supported"}}
+        return {}
+
+    monkeypatch.setattr(llm, "call_many", mock)
+    result = fc.check(message + ". My OTP is 832867. Visit https://nhs.uk/")
+    assert len(seen) == 1 and len(seen[0][0]) == 1
+    assert "832867" not in seen[0][1] and "nhs.uk" not in seen[0][1]
+    assert not result["claims"] and "invented by AI" not in str(result)
+    if label == "none":
+        assert result["overall"] == "cant_verify"
+        return
+    assert result["scam"]["flags"][0]["evidence"] == message
+    if label == "emergency_now":
+        assert result["emergency"] and result["actions"][0]["phone"] == "112"
+    elif label == "asks_money_or_secrets":
+        assert result["overall"] == "likely_scam" and "1930" in str(result["actions"])
+    else:
+        assert result["overall"] == "dangerous" and "1930" not in str(result["actions"])
+        assert any(a["text"] == fc.SAFETY[label][2] for a in result["actions"])
+
+
+@pytest.mark.parametrize("response", [
+    {"label": "supported", "quote": "Stop insulin"},
+    {"label": "emergency_now", "quote": "stop insulin"},
+    {"label": "emergency_now", "quote": "invented"},
+    {"label": "emergency_now", "quote": ""},
+    {"label": ["emergency_now"], "quote": "Stop insulin"},
+    {"label": "none", "quote": "Stop insulin"},
+    None, TimeoutError(),
+])
+def test_classifier_cannot_lower_or_invent(monkeypatch, response):
+    def classify(names, system, text):
+        if isinstance(response, Exception):
+            raise response
+        return {names[0]: response}
+    models(monkeypatch, classify)
+    out = fc.check("Stop insulin now")
+    assert out["overall"] == "dangerous" and not out["emergency"]
+    assert out["claims"][0]["agreed_by"] == ["rules"]

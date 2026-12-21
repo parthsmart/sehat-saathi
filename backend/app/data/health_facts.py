@@ -130,7 +130,7 @@ FACTS = [
            "Avoid aspirin and ibuprofen in dengue because they can increase bleeding. Seek medical advice.",
            "डेंगू में एस्पिरिन और आइबुप्रोफेन से खून बहने का खतरा बढ़ सकता है। इन्हें न लें और डॉक्टर से पूछें।",
            rf"(?:take|use) {NSAID} (?:for|in|during) dengue",
-           r"डेंगू.{0,12}(?:एस्पिरिन|आइबुप्रोफेन|ब्रूफेन|कॉम्बिफ्लेम|डिस्प्रिन).{0,8}(?:लो|लें|खाओ)",
+           r"डेंगू[^।!?;]{0,36}(?:एस्पिरिन|आइबुप्रोफेन|ब्रूफेन|कॉम्बिफ्लेम|डिस्प्रिन).{0,8}(?:लो|लें|खाओ|खाएं|खाएँ|लीजिए|ले सकते|खाना)",
            rf"dengue.{{0,16}}{NSAID} {TAKE_ROMAN}"),
     _entry("papaya_dengue", "Dengue", 22, "misleading", "high",
            "Evidence is insufficient to rely on papaya leaf extract for dengue. A platelet rise alone does not prove recovery.",
