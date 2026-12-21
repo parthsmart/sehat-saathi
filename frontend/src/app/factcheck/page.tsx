@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CircleCheck, CircleHelp, CircleX, Copy, ExternalLink, Check, MessageCircle, MessageSquareWarning, OctagonAlert,
-  Phone, SearchCheck, ShieldAlert, ShieldCheck, Siren, TriangleAlert, type LucideIcon,
+  Phone, RotateCw, SearchCheck, ShieldAlert, ShieldCheck, Siren, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { pick, useT, type Lang } from "@/lib/i18n";
@@ -50,6 +50,8 @@ const L = {
   next: ["What to do now", "अब क्या करें"], openSite: ["Open {h}", "{h} खोलें"],
   reply: ["Reply to the sender", "भेजने वाले को जवाब दें"], replyLang: ["Reply language", "जवाब की भाषा"],
   copyReply: ["Copy reply", "जवाब कॉपी करें"], copied: ["Copied", "कॉपी हो गया"], whatsapp: ["Send on WhatsApp", "WhatsApp पर भेजें"],
+  noAi: ["AI could not check this message, so only our fixed rules did. They can miss things.", "AI इस संदेश को नहीं जाँच सका, इसलिए सिर्फ़ हमारे तय नियमों से जाँच हुई। इनसे कुछ छूट सकता है।"],
+  again: ["Try again", "फिर से जाँचें"],
   err: ["We couldn't check the message. Check your connection and try again.", "संदेश की जाँच नहीं हो सकी। इंटरनेट जाँचें और फिर से कोशिश करें।"],
   off: ["Message checking isn't available yet on this server. Until then, ask a doctor or pharmacist before acting on the message.",
     "इस सर्वर पर संदेश की जाँच अभी उपलब्ध नहीं है। तब तक संदेश पर अमल करने से पहले डॉक्टर या फ़ार्मासिस्ट से पूछें।"],
@@ -65,6 +67,7 @@ type Claim = {
 };
 type Action = { text: string; text_hi: string; phone?: string; url?: string };
 type Result = {
+  ai_checked?: boolean;
   emergency: { text: string; text_hi: string; phone: string; ambulance: string } | null;
   overall: Verdict; headline: string; headline_hi: string;
   scam: { level: string; flags: Flag[] }; claims: Claim[]; unmatched_claims: string[]; actions: Action[];
@@ -179,7 +182,7 @@ export default function FactCheck() {
               <Skeleton className="h-7 w-1/2" /><Skeleton className="h-4 w-4/5" /><Skeleton className="h-24 w-full" />
             </div>
           ) : res ? (
-            <Report r={res} lang={lang} l={l} heading={heading} />
+            <Report r={res} lang={lang} l={l} heading={heading} onRetry={() => check()} />
           ) : (
             <>
               {examples.length > 0 && (
@@ -216,7 +219,7 @@ export default function FactCheck() {
 
 type Tr = (k: K, vars?: Record<string, string | number>) => string;
 
-function Report({ r, lang, l, heading }: { r: Result; lang: Lang; l: Tr; heading: React.RefObject<HTMLHeadingElement | null> }) {
+function Report({ r, lang, l, heading, onRetry }: { r: Result; lang: Lang; l: Tr; heading: React.RefObject<HTMLHeadingElement | null>; onRetry: () => void }) {
   if (r.emergency) {
     const calls = [[r.emergency.ambulance, l("ambulance")], [r.emergency.phone, l("emergency")]];
     return (
@@ -256,6 +259,12 @@ function Report({ r, lang, l, heading }: { r: Result; lang: Lang; l: Tr; heading
             {note && <p className="mt-1.5 text-[14.5px] text-body">{note}</p>}
           </div>
         </div>
+        {r.ai_checked === false && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-strong pt-3">
+            <p className="min-w-0 flex-1 basis-56 text-[14px] text-body">{l("noAi")}</p>
+            <button type="button" className="btn-ghost" onClick={onRetry}><RotateCw size={16} aria-hidden />{l("again")}</button>
+          </div>
+        )}
       </section>
 
       {r.actions.length > 0 && (
