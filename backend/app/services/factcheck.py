@@ -255,7 +255,7 @@ def _emergency(text):
             hits.append("urgent")
         if not hits or re.search(r"\b(?:if|when|forwarded|yesterday|last week|no longer|used to|agar|had a heart attack last|no chest pain|no symptoms)\b|अगर|यदि|कल था", part, re.I):
             continue
-        if re.search(r"\b(?:i|i'm|my|we|cannot breathe|can’t breathe|can't breathe|right now|papa|mummy|abhi|mujhe|mere|meri|mera|ho raha|ho rahi)\b|मुझे|मेरे|मेरी|अभी|हो रहा|हो रही|पापा|माँ", part, re.I):
+        if re.search(r"\b(?:i|i'm|my|we|cannot breathe|can’t breathe|can't breathe|right now|mother|father|brother|sister|mom|dad|bhai|behen|behan|maa|papa|mummy|abhi|mujhe|mere|meri|mera|ho raha|ho rahi)\b|मुझे|मेरे|मेरी|अभी|हो रहा|हो रही|पापा|माँ|मां|भाई|बहन|पिता|माता", part, re.I):
             return {"text": "Call 108 or 112 now for emergency help. Do not wait for a message check.",
                     "text_hi": "तुरंत 108 या 112 पर आपात मदद बुलाएँ। संदेश की जाँच का इंतज़ार न करें।",
                     "phone": "112", "ambulance": "108"}

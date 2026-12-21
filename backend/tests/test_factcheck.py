@@ -364,3 +364,17 @@ def test_private_claude_and_context_reset(private_providers, monkeypatch, caplog
         llm.call_many(["claude"], "ordinary", "public example")
     assert len(calls) == 2
     assert "public example" in caplog.text
+
+
+@pytest.mark.parametrize("message", [
+    "My mother collapsed and is not breathing",
+    "मेरी माँ का चेहरा टेढ़ा हो गया है और बोल नहीं पा रही",
+    "Mere bhai ko saap ne kaat liya hai",
+    "Father is not breathing", "Mother collapsed", "Brother has slurred speech",
+    "Bhai ko saanp ne kata", "Behen bol nahi pa rahi", "भाई की साँस रुक गई",
+    "पिता को साँप ने काट लिया", "माँ अचानक गिर पड़ी", "Papa ki saans ruk gayi",
+    "Mummy achanak gir gayi", "A snake bit my sister",
+])
+def test_family_emergency(message):
+    assert fc.triage.red_flags(message)
+    assert fc.check(message)["emergency"]
