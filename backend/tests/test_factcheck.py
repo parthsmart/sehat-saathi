@@ -263,3 +263,104 @@ def test_context():
     assert fc.check("It is a myth that vaccines cause autism")["overall"] == "cant_verify"
     assert fc.check("My doctor told me to stop insulin")["scam"]["level"] == "none"
     assert fc.check("इंसुलिन मत लो")["scam"]["flags"][0]["code"] == "stop_medicine"
+
+
+@pytest.fixture
+def private_providers(monkeypatch, caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setattr(fc.settings, "use_llm", True)
+    monkeypatch.setattr(llm, "extractors", lambda: ["gemini", "groq"])
+    monkeypatch.setattr(llm, "judge_provider", lambda: "openrouter")
+    # Any cache access, including a lookup that misses, must fail the test.
+    class ForbiddenCache:
+        def __contains__(self, key):
+            pytest.fail("private cache lookup")
+
+        def __setitem__(self, key, value):
+            pytest.fail("private cache write")
+
+    monkeypatch.setattr(llm, "_cache", ForbiddenCache())
+    return "Childhood vaccination is responsible for autism PrivateCanary"
+
+
+@pytest.mark.parametrize("judge_error", [False, True])
+def test_private_extractors_and_judge(private_providers, monkeypatch, caplog, judge_error):
+    import json
+    import logging
+    from collections import Counter
+
+    message = private_providers
+    calls = []
+
+    def post(url, **kwargs):
+        provider = next(p for p, base in llm.ENDPOINTS.items() if url.startswith(base))
+        calls.append(provider)
+        prompt = kwargs["json"]["messages"][1]["content"]
+        assert message in prompt
+        logging.getLogger("httpcore.http11").debug("echo %s", prompt)
+        if provider == "openrouter":
+            if judge_error:
+                return llm.httpx.Response(500, text=prompt)
+            reply = {"choice": 0, "reason": prompt}
+        else:
+            key = "vaccine_autism" if provider == "gemini" else "vaccines_no_autism"
+            reply = {"claims": [{"start": 0, "end": len(message), "fact_id": key}], "echo": prompt}
+        return llm.httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(reply)}}]})
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    for _ in range(2):
+        result = fc.check(message)
+        if judge_error:
+            assert result["overall"] == "cant_verify"
+        else:
+            assert result["claims"][0]["agreed_by"] == ["gemini", "openrouter"]
+    assert Counter(calls) == {"gemini": 2, "groq": 2, "openrouter": 2}
+    assert "PrivateCanary" not in caplog.text
+
+
+@pytest.mark.parametrize("failure", ["http", "network", "worker", "malformed"])
+def test_private_provider_errors(private_providers, failure, monkeypatch, caplog):
+    message = private_providers
+    calls = []
+
+    def post(*args, **kwargs):
+        calls.append(True)
+        if failure == "http":
+            return llm.httpx.Response(429, text=message)
+        if failure == "network":
+            raise llm.httpx.ReadTimeout(message)
+        if failure == "worker":
+            raise RuntimeError(message)
+        return llm.httpx.Response(200, text=message)
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    assert fc.check(message)["overall"] == "cant_verify"
+    assert len(calls) == 2
+    assert "PrivateCanary" not in caplog.text
+
+
+def test_private_claude_and_context_reset(private_providers, monkeypatch, caplog):
+    import logging
+    from collections import OrderedDict
+    from app.services import assistant
+
+    calls = []
+
+    def claude(*args, **kwargs):
+        calls.append(True)
+        logging.getLogger("anthropic._base_client").debug("Request options %s", args)
+        assistant.log.warning("provider failure %s", args)
+        return {"claims": [], "echo": args}
+
+    monkeypatch.setattr(llm, "extractors", lambda: ["claude"])
+    monkeypatch.setattr(assistant, "claude_json", claude)
+    fc.check(private_providers)
+    assert calls == [True]
+    assert "PrivateCanary" not in caplog.text
+    monkeypatch.setattr(llm, "_cache", OrderedDict())
+    for _ in range(2):
+        llm.call_many(["claude"], "ordinary", "public example")
+    assert len(calls) == 2
+    assert "public example" in caplog.text

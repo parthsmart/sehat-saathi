@@ -20,7 +20,9 @@ import logging
 import re
 from collections import Counter, OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Callable, Iterator
 
 import httpx
 
@@ -69,6 +71,37 @@ def judge_provider() -> str | None:
 
 # ---------------------------------------------------------------- privacy
 
+_private = ContextVar("private_llm_call", default=False)
+
+
+@contextmanager
+def private_calls() -> Iterator[None]:
+    """Bypass result caching and provider diagnostics for this call chain only."""
+    token = _private.set(True)
+    try:
+        yield
+    finally:
+        _private.reset(token)
+
+
+def _allow_diagnostics(record: logging.LogRecord) -> bool:
+    return not _private.get()
+
+
+# SDK debug logs may contain request options, response headers or tracebacks.
+# Filter at the emitting loggers, without changing levels for concurrent callers.
+for _name in (
+    __name__, "app.services.assistant", "anthropic", "anthropic._base_client",
+    "anthropic._response", "anthropic._tracing", "anthropic.lib.middleware._fallbacks",
+    "anthropic.lib._tracing._api_call", "anthropic.lib._tracing._response",
+    "anthropic.lib._tracing._streaming", "anthropic.lib._tracing._work",
+    "httpx", "httpx2", "httpcore.http11", "httpcore.http2", "httpcore.connection",
+    "httpcore.proxy", "httpcore.socks", "httpcore2.http11", "httpcore2.http2",
+    "httpcore2.connection", "httpcore2.proxy", "httpcore2.socks",
+):
+    logging.getLogger(_name).addFilter(_allow_diagnostics)
+
+
 _SCRUB = [
     (re.compile(r"^\s*(patient|name|mobile|phone|contact|address|aadhaa?r|abha|uhid|mr\.?\s*no)\b.*$", re.I | re.M), "[personal details removed]"),
     (re.compile(r"(?:\+?91[\s-]?)?\b[6-9]\d{9}\b"), "[phone]"),
@@ -95,13 +128,15 @@ def scrub(text: str) -> str:
 def call_json(provider: str, system: str, user: str, schema: dict | None = None, max_tokens: int = 1500) -> dict | None:
     """One JSON-mode call. Returns None on any failure (the caller treats it as an abstention)."""
     user = scrub(user)[: MAX_INPUT_CHARS.get(provider, 20000)]
-    ck = hashlib.sha256(json.dumps([provider, _model(provider), system, user]).encode()).hexdigest()
-    if ck in _cache:
-        _cache.move_to_end(ck)
-        return _cache[ck]
+    ck = None
+    if not _private.get():
+        ck = hashlib.sha256(json.dumps([provider, _model(provider), system, user]).encode()).hexdigest()
+        if ck in _cache:
+            _cache.move_to_end(ck)
+            return _cache[ck]
 
     out = _claude(system, user, schema, max_tokens) if provider == "claude" else _openai_compat(provider, system, user, schema, max_tokens)
-    if out is not None:
+    if ck is not None and out is not None:
         _cache[ck] = out
         if len(_cache) > 512:
             _cache.popitem(last=False)
@@ -126,11 +161,11 @@ def _openai_compat(provider: str, system: str, user: str, schema: dict | None, m
     try:
         r = httpx.post(f"{ENDPOINTS[provider]}/chat/completions", json=body, headers=headers, timeout=settings.llm_timeout)
         if r.status_code != 200:
-            log.warning("%s returned %s: %s", provider, r.status_code, r.text[:200])
+            log.warning("%s returned HTTP %s", provider, r.status_code)
             return None
         content = r.json()["choices"][0]["message"].get("content") or ""
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-        log.warning("%s call failed: %s", provider, e)
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        log.warning("%s call failed", provider)
         return None
     return _parse_json(content)
 
@@ -159,13 +194,16 @@ def _parse_json(text: str) -> dict | None:
 
 def call_many(providers: list[str], system: str, user: str, schema: dict | None = None,
               max_tokens: int = 1500) -> dict[str, dict | None]:
-    futures = {p: _pool.submit(call_json, p, system, user, schema, max_tokens) for p in providers}
+    # ThreadPoolExecutor does not propagate ContextVars. Keep the worker private
+    # even if the caller times out before the provider finishes.
+    worker = private_calls()(call_json) if _private.get() else call_json
+    futures = {p: _pool.submit(worker, p, system, user, schema, max_tokens) for p in providers}
     out = {}
     for p, f in futures.items():
         try:
             out[p] = f.result(timeout=settings.llm_timeout + 2)
-        except Exception as e:  # timeout or unexpected error: abstain
-            log.warning("%s abstained: %s", p, e)
+        except Exception:  # timeout or unexpected error: abstain
+            log.warning("%s abstained", p)
             out[p] = None
     return out
 
