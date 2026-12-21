@@ -2,16 +2,25 @@
 import re
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import DISCLAIMER_EN, DISCLAIMER_HI
 from app.data.reference import COST_HEADS, COST_HEADS_HI
 from app.db import SessionLocal
+from app.main import app
 from app.ml import cost_model
 from app.services import assistant, insights, journey, llm, ranking, schemes
 from app.services.money import inr
 
 WESTERN = re.compile(r"₹\d{3},\d{3}")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def filled_database():
+    """Starting the app creates and fills the tables, so a fresh checkout passes too."""
+    with TestClient(app):
+        yield
 
 
 @pytest.mark.parametrize("n,text", [(0, "₹0"), (950, "₹950"), (4500, "₹4,500"), (250400, "₹2,50,400"),
