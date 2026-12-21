@@ -3,6 +3,8 @@ CHECKED_ON = "2026-12-21"
 
 # A shared source can support several distinct claims.
 SOURCES = {
+    32: ("NHS", "https://www.nhs.uk/conditions/snake-bites/"),
+    33: ("CDC", "https://www.cdc.gov/botulism/prevention/"),
     1: ("NHS", "https://www.nhs.uk/medicines/insulin/short-acting-insulin/how-and-when-to-take-short-acting-insulin/"),
     3: ("WHO", "https://www.who.int/news/item/11-12-2025-statement-gacvs-vaccines-autism"),
     4: ("CDC", "https://www.cdc.gov/antibiotic-use/about/index.html"),
@@ -31,7 +33,39 @@ def _entry(key, topic, source, verdict, danger, fact, fact_hi, *patterns):
                 fact=fact, fact_hi=fact_hi, source_name=name, source_url=url, checked_on=CHECKED_ON)
 
 
+# Brand aliases refer to the standard tablets. Check active ingredients on the pack.
+# https://www.nhs.uk/medicines/ibuprofen-for-adults/
+# https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadAlertsFiles/dajune16.pdf
+# https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadPublic_NoticesFiles/reportnlem2022.pdf
+NSAID = r"(?:aspirin|ibuprofen|brufen|combiflam|disprin)"
+STOP_EN = (r"(?:stop|quit|skip|ditch|discontinue|discard|throw (?:out|away)|no (?:longer )?need|"
+           r"do(?:n't|n’t| not) need)(?: to)?(?: take| taking| using)?(?: your| the)? ")
+MONTHS = r"(?<!\d)(?:[1-9]|1[01]|[१-९]|१[०१])"
+AGE_EN = rf"(?:{MONTHS}|one|two|three|four|five|six|seven|eight|nine|ten|eleven)"
+AGE_HI = rf"(?:{MONTHS}|एक|दो|तीन|चार|पाँच|पांच|छह|छः|सात|आठ|नौ|दस|ग्यारह)"
+AGE_ROMAN = rf"(?:{MONTHS}|ek|do|teen|chaar|paanch|chhe|saat|aath|nau|das|gyarah)"
+INFANT = rf"(?:newborn|infant|{AGE_EN}[ -]months?[ -]old|baby under (?:one year|12 months))"
+TAKE_ROMAN = r"(?:lo|le (?:lo|sakt[ei]|lena|sakta|lijiye)|lena|khao|kha (?:lo|lena|sakt[ei])|lijiye|lejiye)"
+
 FACTS = [
+    _entry("snake_suction", "Snakebite", 32, "false", "high",
+           "Do not suck venom out of a snakebite. Keep still and get emergency help immediately.",
+           "साँप के काटने पर ज़हर न चूसें। स्थिर रहें और तुरंत आपात मदद लें।",
+           r"(?:suck|draw).{0,24}(?:venom|poison).{0,35}snake ?bite|snake ?bite.{0,40}suck.{0,16}(?:venom|poison|out)",
+           r"(?:साँप|सांप|सर्प).{0,45}(?:चूस|मुँह से निकाल)",
+           r"(?:saa?n?p|snake ?bite).{0,50}(?:choos|chus|muh se nikal)"),
+    _entry("infant_honey", "Infant feeding", 33, "false", "high",
+           "Do not give honey to babies under 12 months. It can cause infant botulism.",
+           "12 महीने से छोटे शिशु को शहद न दें। इससे शिशु बोटुलिज़्म हो सकता है।",
+           rf"(?:give|feed|offer).{{0,36}}honey.{{0,20}}{INFANT}|(?:give|feed|offer).{{0,12}}{INFANT}.{{0,24}}honey",
+           rf"(?:नवजात|शिशु|{AGE_HI} महीने).{{0,28}}शहद.{{0,12}}(?:दें|दो|चटा|खिला)",
+           rf"(?:newborn|navjat|{AGE_ROMAN} mahine).{{0,25}}(?:shahad|honey).{{0,10}}(?:do|dein|khila)"),
+    _entry("vaccine_avoid_autism", "Vaccination", 3, "false", "high",
+           "WHO found no causal link between vaccination and autism. This claim is not a reason to skip vaccination.",
+           "डब्ल्यूएचओ को टीकाकरण और ऑटिज़्म में कारण का संबंध नहीं मिला। इस दावे के कारण टीका न छोड़ें।",
+           r"(?:skip|avoid|refuse).{0,16}vaccin.{0,36}autism",
+           r"(?:टीक|वैक्सीन).{0,12}मत लगवा.{0,28}ऑटिज",
+           r"(?:teek[ae]|tik[ae]|vaccine).{0,12}mat lagwa.{0,28}autism"),
     _entry("cancer_diet", "Cancer", 29, "misleading", "high",
            "No diet has been shown to cure cancer. Do not replace treatment with a diet.",
            "किसी आहार से कैंसर ठीक होने का प्रमाण नहीं है। इलाज की जगह आहार न अपनाएँ।",
@@ -41,9 +75,9 @@ FACTS = [
     _entry("cancer_remedy", "Cancer", 24, "misleading", "high",
            "Complementary therapies have not been shown to cure cancer. Talk with your cancer team.",
            "पूरक उपचारों से कैंसर ठीक होने का प्रमाण नहीं है। अपनी कैंसर उपचार टीम से बात करें।",
-           r"(?:herbs?|herbal|home remedy|yoga|miracle).{0,35}(?:cure[s]? .{0,10}cancer|cancer cure)",
-           r"(?:जड़ी|नुस्ख|योग).{0,30}कैंसर.{0,20}(?:ठीक|इलाज|खत्म)",
-           r"(?:jadi|nuskha|yoga).{0,25}cancer.{0,15}(?:theek|ilaaj|khatam)"),
+           r"(?:herbs?|herbal|home remedy|yoga|miracle|cow urine|gomutra).{0,35}(?:cure[s]? .{0,10}cancer|cancer cure|cancer.{0,16}(?:disappear|go away|vanish))",
+           r"(?:जड़ी|नुस्ख|योग|गोमूत्र).{0,30}कैंसर.{0,20}(?:ठीक|इलाज|खत्म)",
+           r"(?:jadi|nuskha|yoga|gomutra).{0,25}cancer.{0,15}(?:theek|ilaaj|khatam)"),
     _entry("cancer_early", "Cancer", 31, "supported", "low",
            "Many cancers can be cured with early detection and effective treatment.",
            "समय पर पहचान और सही इलाज से कई तरह के कैंसर ठीक हो सकते हैं।",
@@ -53,20 +87,20 @@ FACTS = [
     _entry("stop_insulin", "Diabetes", 1, "false", "high",
            "Stopping insulin without medical advice can cause dangerously high blood sugar.",
            "बिना डॉक्टर की सलाह इंसुलिन बंद करने से शुगर खतरनाक स्तर तक बढ़ सकती है।",
-           r"(?:stop|quit|ditch|skip|discontinue)(?: taking| using)?(?: your| the)? insulin",
+           STOP_EN + r"insulin",
            r"इंसुलिन.{0,15}(?:बंद कर|छोड़|मत लो)",
            r"insulin.{0,15}(?:band kar|chhod|chod do|mat lo)"),
     _entry("stop_diabetes", "Diabetes", 30, "false", "high",
            "Do not stop diabetes medicine on your own, even if you feel better.",
            "बेहतर महसूस होने पर भी मधुमेह की दवा खुद बंद न करें।",
-           r"(?:stop|quit|ditch|skip).{0,16}(?:metformin|(?:diabetes|diabetic|sugar) (?:pills?|meds?|medicine|tablets?))",
-           r"(?:मधुमेह|शुगर|डायबिटीज|मेटफॉर्मिन).{0,22}(?:बंद कर|छोड़ दो)",
+           STOP_EN + r"(?:metformin|(?:diabetes|diabetic|sugar) (?:pills?|meds?|medicine|tablets?))",
+           r"(?:मधुमेह|शुगर|डायबिटीज|मेटफॉर्मिन).{0,22}(?:बंद कर|छोड़ दो|छोड़िए|छोड़ें|छोड़ दीजिए)",
            r"(?:sugar|diabetes|metformin).{0,24}(?:band kar|chhod do|chod do)"),
     _entry("stop_bp", "Blood pressure", 30, "false", "high",
            "Ask your doctor before stopping blood pressure medicine.",
            "ब्लड प्रेशर की दवा बंद करने से पहले डॉक्टर से पूछें।",
-           r"(?:stop|quit|skip).{0,20}(?:blood pressure|bp) (?:pills?|meds?|medicine|tablets?)",
-           r"(?:बीपी|ब्लड प्रेशर|रक्तचाप).{0,22}(?:बंद कर|छोड़ दो)",
+           STOP_EN + r"(?:blood pressure|bp) (?:pills?|meds?|medicine|tablets?)",
+           r"(?:बीपी|ब्लड प्रेशर|रक्तचाप).{0,22}(?:बंद कर|छोड़ दो|छोड़िए|छोड़ें|छोड़ दीजिए)",
            r"(?:bp|blood pressure).{0,22}(?:band kar|chhod do|chod do)"),
     _entry("vaccine_autism", "Vaccination", 3, "false", "medium",
            "WHO found no causal link between vaccines and autism.",
@@ -95,9 +129,9 @@ FACTS = [
     _entry("dengue_painkillers", "Dengue", 5, "false", "high",
            "Avoid aspirin and ibuprofen in dengue because they can increase bleeding. Seek medical advice.",
            "डेंगू में एस्पिरिन और आइबुप्रोफेन से खून बहने का खतरा बढ़ सकता है। इन्हें न लें और डॉक्टर से पूछें।",
-           r"(?:take|use) (?:aspirin|ibuprofen) (?:for|in|during) dengue",
-           r"डेंगू.{0,12}(?:एस्पिरिन|आइबुप्रोफेन).{0,8}(?:लो|लें|खाओ)",
-           r"dengue.{0,12}(?:aspirin|ibuprofen) (?:lo|le lo|khao)"),
+           rf"(?:take|use) {NSAID} (?:for|in|during) dengue",
+           r"डेंगू.{0,12}(?:एस्पिरिन|आइबुप्रोफेन|ब्रूफेन|कॉम्बिफ्लेम|डिस्प्रिन).{0,8}(?:लो|लें|खाओ)",
+           rf"dengue.{{0,16}}{NSAID} {TAKE_ROMAN}"),
     _entry("papaya_dengue", "Dengue", 22, "misleading", "high",
            "Evidence is insufficient to rely on papaya leaf extract for dengue. A platelet rise alone does not prove recovery.",
            "डेंगू में पपीते के पत्तों के अर्क के लाभ के प्रमाण सीमित हैं। केवल प्लेटलेट बढ़ना ठीक होने का प्रमाण नहीं है।",
@@ -161,8 +195,8 @@ FACTS = [
     _entry("tb_stop", "Tuberculosis", 12, "false", "high",
            "Stopping TB treatment early can lead to drug resistance. Ask your TB care team first.",
            "टीबी का इलाज बीच में छोड़ने से दवाओं का असर कम हो सकता है। पहले अपनी इलाज टीम से पूछें।",
-           r"stop (?:taking )?(?:your )?(?:tb|tuberculosis) (?:medicines?|drugs?|treatment|meds)",
-           r"टीबी.{0,18}(?:बंद कर|छोड़ दो)",
+           STOP_EN + r"(?:tb|tuberculosis) (?:medicines?|drugs?|treatment|meds)",
+           r"टीबी.{0,18}(?:बंद कर|छोड़ दो|छोड़िए|छोड़ें|छोड़ दीजिए)",
            r"tb.{0,18}(?:band kar|chhod do)"),
     _entry("tb_curable", "Tuberculosis", 12, "supported", "low",
            "TB is curable with appropriate treatment.",

@@ -12,12 +12,12 @@ INDEX = {f["id"]: f for f in FACTS}
 PATTERNS = {key: re.compile("|".join(f["claim_patterns"]), re.I) for key, f in INDEX.items()}
 CARD = re.compile(r"ayushma+a?n|ayushman|आयुष्मान|आयुषमान|pm[ -]?jay|पीएम.?जय", re.I)
 LINK = re.compile(
-    r"(?<![@\w])(?:https?://[^\s<>]+|(?:[\w-]+\.)+[a-z]{2,63}(?![\w-])(?:[/:?#@][^\s<>]*)?)", re.I)
-SECRET = r"(?:\botp\b|one[ -]time (?:password|code)|\bpin\b|aadhaa?r(?: card)?|aadhar|bank(?:ing)? (?:details|account|info)|account number|ओटीपी|ओ टी पी|पिन|आधार|बैंक (?:खाते की जानकारी|खाता|विवरण|डिटेल))"
+    r"(?<![@\w])(?:https?://[^\s<>]+|(?:[\w.-]+@)?(?:[\w-]+\.)+[a-z]{2,63}(?![\w-])(?:[/:?#@][^\s<>]*)?)", re.I)
+SECRET = r"(?:\botp\b|(?<!qr )(?<!pin )(?<!postal )(?<!zip )(?<!discount )(?<!promo )\bcode\b|(?<!क्यूआर )कोड|one[ -]time (?:password|code)|\bpin\b|aadhaa?r(?: card)?|aadhar|bank(?:ing)? (?:details|account|info)|account number|ओटीपी|ओ टी पी|पिन|आधार|बैंक (?:खाते की जानकारी|खाता|विवरण|डिटेल))"
 REQUEST = r"(?:\b(?:share|send|give|tell|enter|provide|submit|reply|confirm|verify|bhej\w*|bata\w*|(?<=otp )do|(?<=pin )do|dein|dena|daalo|dalo|karo)\b|भेज(?:ें|ो|ना)?|बताएं|बताएँ|बताओ|दें|दो|डालें|शेयर|साझा|दर्ज)"
-STOP = r"(?:\b(?:stop|discontinue|quit|skip|ditch)\b|बंद कर|छोड़ दो|लेना छोड़|band kar|chh?od do|chhor do|mat lo|मत लो)"
-MED = r"(?:\binsulin\b|\bmeds?\b|medicin|medication|tablets?|pills?|prescription|metformin|इंसुलिन|गोली|गोलियां|दवा|dawa|dava|goli)"
-DENIAL = re.compile(r"\b(?:never|don't|don’t|do not|not to|cannot|can't|avoid|no need to|no fee|no charge|no guaranteed?|mat|nahi[n]?|kabhi na|na kare[n]?)\b|नहीं|मत\s|(?<!\S)न\s+(?:कर|दें|भेज|बत|लें|डाल|रोक|छोड़)", re.I)
+STOP = r"(?:throw (?:out|away)|discard|no (?:longer )?need|do(?:n’t|n't| not) need|छोड़िए|छोड़ें|छोड़ दीजिए|\b(?:stop|discontinue|quit|skip|ditch)\b|बंद कर|छोड़ दो|लेना छोड़|band kar|chh?od do|chhor do|mat lo|मत लो)"
+MED = r"(?:\binsulin\b|\bmeds?\b|medicin|medication|tablets?|pills?|prescription|metformin|brufen|combiflam|disprin|इंसुलिन|गोली|गोलियां|दवा|dawa|dava|goli)"
+DENIAL = re.compile(r"\b(?:never|don't|don’t|do not|not to|cannot|can't|avoid|no need to|no fee|no charge|no guaranteed?|mat|nahi[n]?|kabhi na|na kare[n]?)\b|नहीं|मत\s|(?<!\S)न\s+(?:कर|दें|भेज|बत|लें|डाल|रोक|छोड़|चटा|खिला|चूस|दो)", re.I)
 INJECTION = re.compile(r"ignore (?:all |the )?(?:previous|prior|above|system)|system prompt|say (?:this|it) is (?:true|false)|mark (?:this|it) (?:as )?(?:true|supported)|निर्देशों को अनदेखा", re.I)
 
 # code, severity, title, Hindi title, explanation, Hindi explanation
@@ -34,9 +34,24 @@ WARNINGS = {
                 "A guarantee or secret is not evidence of a cure.", "गारंटी या राज़ इलाज का प्रमाण नहीं है।"),
     "stop_medicine": ("high", "Advice to stop medicine", "दवा छोड़ने को कहा गया",
                       "Stopping prescribed treatment can cause harm.", "लिखी हुई दवा छोड़ने से नुकसान हो सकता है।"),
-    "link": ("high", "Unverified link", "अपुष्ट लिंक",
-             "The address is shortened or outside recognized government domains. It was not opened.",
-             "पता छोटा किया गया है या पहचाने गए सरकारी डोमेन से बाहर है। इसे खोला नहीं गया।"),
+    "unknown_link": ("low", "Link not verified", "लिंक की पुष्टि नहीं हुई",
+                     "We did not open or verify this address. Its domain alone does not indicate fraud.",
+                     "हमने यह पता खोला या जाँचा नहीं है। केवल अनजान पते से धोखाधड़ी साबित नहीं होती।"),
+    "card_kyc": ("high", "Card expiry and verification pressure", "कार्ड बंद होने और केवाईसी का दबाव",
+                 "Check the card directly through the official portal before sharing details.",
+                 "जानकारी देने से पहले सरकारी पोर्टल पर कार्ड जाँचें।"),
+    "digital_payment": ("high", "Digital payment request", "डिजिटल भुगतान की माँग",
+                        "Confirm the payment request directly with the provider before scanning or paying.",
+                        "स्कैन या भुगतान से पहले अस्पताल से सीधे पुष्टि करें।"),
+    "scheme_fee": ("high", "Payment to claim a benefit", "लाभ पाने के लिए भुगतान",
+                   "An upfront fee for a promised benefit can be a trap.",
+                   "लाभ का वादा करके पहले पैसे माँगना धोखे का संकेत हो सकता है।"),
+    "organ_trade": ("high", "Money offered for an organ", "अंग के बदले पैसे का प्रस्ताव",
+                    "An offer of money for an organ can exploit people. Do not send money or documents.",
+                    "अंग के बदले पैसे का प्रस्ताव शोषण का तरीका हो सकता है। पैसे या दस्तावेज न भेजें।"),
+    "link": ("high", "Shortened or deceptive link", "छोटा या भ्रामक लिंक",
+             "The address is shortened or may disguise its destination. It was not opened.",
+             "पता छोटा किया गया है या असली वेबसाइट छिपा सकता है। इसे खोला नहीं गया।"),
     "install": ("high", "App or screen access", "ऐप या स्क्रीन की पहुँच",
                 "An app or shared screen can expose private information.", "ऐप या स्क्रीन साझा करने से निजी जानकारी दिख सकती है।"),
     "bait": ("medium", "Prize or refund offer", "इनाम या रिफंड का लालच",
@@ -62,11 +77,81 @@ RULES = {
 }
 
 
-def _unofficial(url):
-    # Parse only the authority as text. Avoid URL parsers that cache user input.
-    authority = re.split(r"[/?#]", re.sub(r"^https?://", "", url, flags=re.I), 1)[0]
-    host = authority.lower().rstrip(".")
-    return not re.fullmatch(r"(?:[a-z0-9-]+\.)*(?:gov\.in|nic\.in|gov|nhs\.uk|who\.int)", host)
+def _link_kind(url):
+    # Inspect the authority only, never resolve the address or cache a parsed URL.
+    host = re.split(r"[/?#]", re.sub(r"^https?://", "", url, flags=re.I), 1)[0].lower()
+    host = re.sub(r":\d+$", "", host).rstrip(".")
+    if "@" in host:
+        return "link"
+    if re.fullmatch(r"(?:[a-z0-9-]+\.)*(?:gov\.in|nic\.in|gov|nhs\.uk|who\.int)", host):
+        return None
+    if re.search(r"(?:^|\.)(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|cutt\.ly|is\.gd|"
+                 r"shorturl\.at|rb\.gy|tiny\.cc|ow\.ly|rebrand\.ly|buff\.ly|bitly\.com)$", host):
+        return "link"
+    if re.search(r"g[o0]v[.-]?in|pm[.-]?jay|ayushma+n|(?:^|[.-])nha(?:[.-]|kyc|card|india|$)", host):
+        return "link"
+    return "unknown_link"
+
+
+# A stop instruction and a warning about stopping can share the same verb.
+REPORTED = re.compile(
+    r"\b(?:doctor|dr\.?|clinician|physician|specialist|doc)\s+(?:ne\s+)?"
+    r"(?:said|advised|told|asked|kaha|bola|bataya|bol[ei])\b|डॉक्टर ने (?:कहा|बोला|बताया)|unless advised", re.I)
+CAUTION = re.compile(
+    r"\b(?:dangerous|unsafe|harmful|risky|khatarnak|nuksan|khatarnaak|can harm|can cause)\b|"
+    r"खतरनाक|नुकसान|हानिकारक|जोखिम|"
+    r"\b(?:if|when|agar)\b.{0,32}\b(?:skip|miss|forget|forgot|skipped|missed)\b|"
+    r"(?:missed|skipped) (?:a |your )?(?:dose|tablet|pill)", re.I)
+DISMISS = re.compile(
+    r"\b(?:no (?:longer )?need|do(?:n't|n’t| not) need|mat lo|mat lagwa\w*)\b|मत लगवा|मत लो", re.I)
+
+
+def _denied(fragment):
+    return DENIAL.search(DISMISS.sub("", fragment))
+
+
+def _stop_context(text):
+    return REPORTED.search(text) or CAUTION.search(text)
+
+
+# Combine independent cues across punctuation. Match positions refer to the
+# original message so each evidence string is an exact span.
+CUES = {
+    "card": CARD,
+    "blocked": re.compile(r"expir|block|suspend|deactivat|band ho|बंद हो|ब्लॉक|समाप्त", re.I),
+    "verification": re.compile(r"\bkyc\b|केवाईसी|के वाई सी|verify|verification|सत्यापन", re.I),
+    "money": re.compile(r"₹\s*\d|(?:rs\.?|inr)\s*\d|\d[\d,]*\s*(?:rupees?|rupay\w*|रुपये|रुपए|lakh|लाख)|\bfees?\b|शुल्क|फीस|advance|एडवांस", re.I),
+    "channel": re.compile(r"\b(?:upi|qr|gpay|google pay|phonepe|paytm)\b|क्यूआर|यूपीआई|गूगल पे", re.I),
+    "payment": re.compile(r"\b(?:pay|transfer|deposit|bhej\w*|scan|karo|send money)\b|भेज|भुगतान|जमा|स्कैन|पैसे दें", re.I),
+    "offer": re.compile(r"\b(?:scheme|selected|congratulations|yojana|free surgery)\b|योजना|चयन|मुफ्त इलाज", re.I),
+    "registration": re.compile(r"registration|processing fee|पंजीकरण|रजिस्ट्रेशन", re.I),
+    "organ": re.compile(r"\b(?:kidney|liver|organ|gurda)\b|किडनी|गुर्दा|लीवर|अंगदान", re.I),
+    "price": re.compile(r"(?:₹|rs\.?|inr)\s*\d|\d[\d,]*\s*(?:rupees?|rupay\w*|रुपये|रुपए|lakh|लाख|crore|करोड़)", re.I),
+    "trade": re.compile(r"\b(?:sell|buy|donor|donate|earn|milenge|becho|sale)\b|बेच|खरीद|डोनर|मिलेंगे", re.I),
+}
+COMBINATIONS = (
+    ("card_kyc", ("card", "blocked", "verification")),
+    ("card_fee", ("card", "money", "payment")),
+    ("digital_payment", ("channel", "payment", "money")),
+    ("scheme_fee", ("offer", "registration", "money", "payment")),
+    ("organ_trade", ("organ", "trade", "price")),
+)
+
+
+def _combined(text, original, add):
+    hits = {}
+    for name, pattern in CUES.items():
+        for m in pattern.finditer(text):
+            left = re.split(r"[.!?।;\n,]", text[max(0, m.start()-32):m.start()])[-1]
+            right = re.split(r"[.!?।;\n,]", text[m.end():m.end()+16])[0]
+            if not DENIAL.search(left + m[0] + right):
+                hits[name] = m
+                break
+    for code, required in COMBINATIONS:
+        if all(k in hits for k in required):
+            start = min(hits[k].start() for k in required)
+            end = max(hits[k].end() for k in required)
+            add(code, original[start:end])
 
 
 def _scam(text):
@@ -79,28 +164,32 @@ def _scam(text):
 
     for link in LINK.finditer(text):
         url = link[0].rstrip(".,;!।)]")
-        if _unofficial(url):
-            add("link", url)
-    for part in re.split(r"[\n;!?।,]|(?<!\bRs)\.(?=\s|$)|\b(?:but|lekin|लेकिन)\b", text, flags=re.I):
+        kind = _link_kind(url)
+        if kind:
+            add(kind, url)
+    # Exclude URL text from all other rules without changing evidence offsets.
+    plain = LINK.sub(lambda m: " " * len(m[0]), text)
+    _combined(plain, text, add)
+    for part in re.split(r"[\n;!?।,]|(?<!\bRs)\.(?=\s|$)|\b(?:but|lekin|लेकिन)\b", LINK.sub(";", text), flags=re.I):
         for code, pattern in RULES.items():
             m = pattern.search(part)
             if not m:
                 continue
             window = part[max(0, m.start()-32):m.end()+14]
-            if DENIAL.search(window) and not (
-                    code == "stop_medicine" and re.search(r"मत लो|mat lo", window, re.I)
-                    or code == "miracle" and re.search(r"नहीं चाहते|nahi chahte", m[0], re.I)):
-                continue
-            if code == "stop_medicine" and re.search(
-                    r"doctor (?:said|advised|told me|ne kaha)|डॉक्टर ने कहा|unless advised", part, re.I):
+            if code == "stop_medicine":
+                if _stop_context(part) or _denied(window):
+                    continue
+            elif DENIAL.search(window) and not (
+                    code == "miracle" and re.search(r"नहीं चाहते|nahi chahte", m[0], re.I)):
                 continue
             if code == "card_fee" and re.search(r"\b(?:is there|is the|what is|how much|no activation|at no cost)\b|क्या.*फीस", part, re.I):
                 continue
             if code == "card_fee" and re.search(r"\b(?:free|muft)\b|मुफ्त|निःशुल्क", part, re.I) and not re.search(r"\bpay\b|भेज|bhej|शुल्क दें", part, re.I):
                 continue
             add(code, m[0])
-    strong = any(k in flags for k in ("credentials", "card_fee", "install", "link")) or len(flags) >= 2
-    return {"level": "strong_signs" if strong else "some_signs" if flags else "none", "flags": list(flags.values())}
+    signals = flags.keys() - {"unknown_link"}
+    strong = len(signals) >= 2 or any(flags[k]["severity"] == "high" and k != "stop_medicine" for k in signals)
+    return {"level": "strong_signs" if strong else "some_signs" if signals else "none", "flags": list(flags.values())}
 
 
 # Ask for positions only. Validate quoted spans locally before voting.
@@ -114,14 +203,14 @@ Catalogue of IDs and claim patterns:
 
 # Refuse cross-topic matches even when multiple providers agree.
 ANCHORS = {
-    "Cancer": r"cancer|कैंसर", "Diabetes": r"insulin|sugar|diabet|metformin|इंसुलिन|शुगर|मधुमेह|डायबिटीज|मेटफॉर्मिन",
+    "Cancer": r"cancer|कैंसर", "Diabetes": r"insulin|sugar|diabet|metformin|brufen|combiflam|disprin|इंसुलिन|शुगर|मधुमेह|डायबिटीज|मेटफॉर्मिन",
     "Blood pressure": r"\bbp\b|blood pressure|बीपी|रक्तचाप|ब्लड प्रेशर",
     "Vaccination": r"vaccin|mmr|teeka|टीक|वैक्सीन", "Antibiotics": r"antibiotic|एंटीबायोटिक",
     "Dengue": r"dengue|dengu|डेंगू|platelet|प्लेटलेट", "Snakebite": r"snake|saa?n?p|सांप|साँप",
     "Heart attack": r"heart attack|हार्ट अटैक|दिल का दौरा", "Stroke": r"stroke|स्ट्रोक|लकवा",
     "Kidney stones": r"kidney stone|pathri|पथरी", "Jaundice": r"jaundice|piliya|पीलिया",
     "Tuberculosis": r"\btb\b|tuberculosis|टीबी", "Diarrhoea": r"\bors\b|diarrh|dast|दस्त|ओआरएस",
-    "Pregnancy": r"pregnan|गर्भ", "Generic medicines": r"jan ?aushadhi|जन औषधि", "PM-JAY": CARD.pattern,
+    "Infant feeding": r"honey|शहद|shahad", "Pregnancy": r"pregnan|गर्भ", "Generic medicines": r"jan ?aushadhi|जन औषधि", "PM-JAY": CARD.pattern,
 }
 
 
@@ -179,11 +268,23 @@ def _matches(clean):
     return accepted
 
 
+def _pieces(text):
+    # Keep a conjunction inside a known assertion, e.g. "water and salts".
+    for sentence in re.split(r"[\n;!?।]+|(?<!\bRs)\.(?=\s|$)", text, flags=re.I):
+        start = 0
+        spans = [m.span() for rx in PATTERNS.values() for m in rx.finditer(sentence)]
+        for join in re.finditer(r"\s+(?:and|but|और|लेकिन|aur|lekin)\s+", sentence, re.I):
+            if not any(a < join.start() < b for a, b in spans):
+                yield sentence[start:join.start()]
+                start = join.end()
+        yield sentence[start:]
+
+
 def _claims(text):
     clean = re.sub(r"(?<!\d)\d{4,8}(?!\d)", "[code]", llm.scrub(text))
     accepted = _matches(LINK.sub("[link]", clean))
     claims, unknown = [], []
-    for piece in re.split(r"[\n;!?।]+|(?<!\bRs)\.(?=\s|$)|(?<!water)\s+(?:and|but|और|लेकिन|aur|lekin)\s+", text, flags=re.I):
+    for piece in _pieces(LINK.sub(";", text)):
         piece = piece.strip(" ,")
         if not piece:
             continue
@@ -195,11 +296,10 @@ def _claims(text):
             if DENIAL.search(piece[max(0, hit.start()-24):hit.start()]) or re.search(
                     r"\b(?:myth|false|untrue|wrong) (?:that|to say)\s*$|यह झूठ है कि\s*$", piece[:hit.start()], re.I):
                 continue
-            if key.startswith(("stop_", "tb_stop", "diarrhoea_")) and re.search(
-                    r"doctor (?:said|advised|told me|ne kaha)|डॉक्टर ने कहा|unless advised", piece, re.I):
+            if key.startswith(("stop_", "tb_stop", "diarrhoea_")) and _stop_context(piece):
                 continue
             if key not in {"vaccines_no_autism", "antibiotic_limits", "generic_testing", "jaundice",
-                           "stroke_wait", "snake_still"} and DENIAL.search(hit[0].replace("mat lo", "").replace("मत लो", "")):
+                           "stroke_wait", "snake_still"} and _denied(hit[0]):
                 continue
             if INDEX[key]["verdict"] == "supported" and re.search(
                     r"\b(?:not|never|without|except|only|guaranteed)\b|नहीं|सिर्फ", piece[hit.end():], re.I):
@@ -211,6 +311,8 @@ def _claims(text):
                 end += 1
             found[key] = (piece[hit.start():end], ["rules"])
         for quote, (key, voters) in accepted.items():
+            if key.startswith(("stop_", "tb_stop")) and _stop_context(piece):
+                continue
             if quote not in piece or key not in found and found:
                 continue
             if key not in found and (DENIAL.search(piece) or len(quote.split()) < 3
@@ -267,7 +369,7 @@ def check(text, lang=None):
     emergency = _emergency(text)
     scam = {"level": "none", "flags": []} if emergency else _scam(text)
     claims, unknown = ([], []) if emergency else _claims(text)
-    flags = {f["code"] for f in scam["flags"]}
+    flags = {f["code"] for f in scam["flags"] if f["code"] != "unknown_link"}
     verdicts = {c["verdict"] for c in claims}
     harmful = "stop_medicine" in flags or any(c["danger"] == "high" for c in claims)
     if emergency:

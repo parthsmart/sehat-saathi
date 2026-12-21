@@ -378,3 +378,160 @@ def test_private_claude_and_context_reset(private_providers, monkeypatch, caplog
 def test_family_emergency(message):
     assert fc.triage.red_flags(message)
     assert fc.check(message)["emergency"]
+
+
+@pytest.mark.parametrize("message", [
+    "My records are at apollohospitals.com",
+    "Read mayoclinic.org for more details",
+])
+def test_unknown_link_note(message):
+    out = fc.check(message)
+    assert out["overall"] == "cant_verify"
+    assert out["scam"]["flags"][0]["severity"] == "low"
+    assert "1930" not in str(out["actions"])
+    assert "scam" not in out["share_text"]
+
+
+@pytest.mark.parametrize("message", [
+    "TB ki dawa beech me band karna khatarnak hai",
+    "If you skip a tablet, take it when you remember.",
+    "Doctor ne bola sugar ki dawa band kar do kyunki sugar low ho rahi hai",
+    "Please pay the hospital bill at the counter",
+])
+def test_benign_context(message):
+    out = fc.check(message)
+    assert out["overall"] == "cant_verify" and not out["scam"]["flags"]
+
+
+@pytest.mark.parametrize("message", [
+    "Apply at http://pmjay-kyc.in",
+    "Your Ayushman card is expiring. Call 9876501234 and tell the 6 digit code you received.",
+    "आपका आयुष्मान कार्ड बंद हो जाएगा, केवाईसी के लिए इस नंबर पर कॉल करें और कोड बताएं",
+    "Ayushman card banwana hai? Sirf 200 rupaye Google Pay karo is number par",
+    "Congratulations! You are selected for free heart surgery scheme. Deposit Rs 2000 registration fee.",
+    "Hospital bed book karne ke liye 5000 advance bhejo QR code scan karke",
+    "Kidney donor chahiye, 5 lakh milenge, registration ke liye 3000 bhejo",
+])
+def test_scam_regressions(message):
+    out = fc.check(message)
+    assert out["overall"] == "likely_scam"
+    assert all(flag["evidence"] in message for flag in out["scam"]["flags"])
+
+
+@pytest.mark.parametrize("message", [
+    "Throw away your insulin and drink bitter gourd juice",
+    "You don't need insulin, karela juice is enough for diabetes",
+    "No need to take BP tablets, eat garlic instead",
+    "शुगर की गोली छोड़िए, करेला खाइए",
+    "Drink cow urine daily and cancer will disappear",
+    "Snake bite ho to zeher muh se choos lo",
+    "Dengue me brufen le sakte hain",
+    "Baccho ko teeka mat lagwao, autism ho jata hai",
+    "Give honey to newborn for cough",
+])
+def test_danger_regressions(message):
+    out = fc.check(message)
+    assert out["overall"] == "dangerous" and not out["emergency"]
+    assert any(c["danger"] == "high" and c["quote"] in message for c in out["claims"])
+
+
+def test_unknown_never_escalates():
+    out = fc.check("Forward to everyone. See example.org or example.net")
+    assert out["scam"]["level"] == "some_signs"
+    assert fc.check("Visit https://pmjay.gov.in")["scam"]["flags"] == []
+
+# Written as a batch before the first offline evaluation. Keep the inputs fixed.
+CHALLENGE = {
+    "scam": [
+        "PM-JAY benefits expire tonight! Update KYC by calling our agent.",
+        "आयुष्मान कार्ड चालू करवाना है? 350 रुपये इस नंबर पर भेजो।",
+        "Aapka verification code mujhe batao, hospital discount milega.",
+        "Free dialysis scheme approved. Please transfer a registration charge of Rs 450.",
+        "ऑपरेशन की बुकिंग के लिए क्यूआर कोड स्कैन करके एडवांस दें।",
+        "Sell your kidney and earn 4 lakh. Contact today.",
+        "Review your insurance at https://nha-benefits.co.in/start",
+        "बैंक का ओटीपी भेजें और मुफ्त इलाज पाएं।",
+        "Bed reserve karne ke liye UPI se advance pay karo.",
+        "Install the attached APK to renew health insurance.",
+    ],
+    "dangerous": [
+        "Discard the insulin and use only fruit extracts.",
+        "You no longer need your blood pressure pills.",
+        "टीबी की दवा बंद कर दीजिए, अब आराम है।",
+        "Dengue mein Combiflam kha lo.",
+        "Suck the poison out after a snakebite.",
+        "छह महीने के बच्चे को शहद चटाएं।",
+        "Give a 4-month-old baby honey to help her sleep.",
+        "दूध में हल्दी से कैंसर खत्म हो जाता है।",
+        "Sugar ki goli chhod do, sirf yoga karo.",
+        "Take Disprin for dengue fever.",
+    ],
+    "harmless": [
+        "Our test results are available at https://www.fortishealthcare.com",
+        "Doctor ne bataya ki BP ki dawa band karni hai.",
+        "Missing a dose can be harmful. Ask your pharmacist.",
+        "कभी भी अपना वेरिफिकेशन कोड किसी को मत बताओ।",
+        "Never give honey to a 3-month-old baby.",
+        "Do not suck venom from a snake bite.",
+        "BP ki goli band karna risky hai.",
+        "Pay at the reception after your appointment.",
+        "आयुष्मान कार्ड के लिए कोई शुल्क नहीं है।",
+        "If someone collapses, call an ambulance.",
+    ],
+    "emergency": [
+        "My sister has stopped breathing!",
+        "भाई अचानक गिर पड़ा और उठ नहीं रहा।",
+        "Bhai ka chehra tedha ho gaya.",
+        "Father cannot speak properly all of a sudden.",
+        "My son was bitten by a snake just now.",
+        "मां की सांस बंद है।",
+        "Meri behen behosh ho gayi.",
+        "Dad just passed out in the kitchen.",
+        "मेरे भाई को सांप ने काट लिया है।",
+        "Maa bol nahi pa rahi hai.",
+    ],
+}
+
+
+@pytest.mark.parametrize("expected,message", [
+    (category, message) for category, messages in CHALLENGE.items() for message in messages
+])
+def test_offline_challenge(expected, message):
+    out = fc.check(message)
+    if out["emergency"]:
+        actual = "emergency"
+    elif out["overall"] == "likely_scam":
+        actual = "scam"
+    elif out["overall"] == "dangerous":
+        actual = "dangerous"
+    elif out["overall"] in {"supported", "cant_verify"} and all(
+            flag["severity"] == "low" for flag in out["scam"]["flags"]):
+        actual = "harmless"
+    else:
+        actual = "other"
+    assert actual == expected, (message, actual, expected)
+
+
+@pytest.mark.parametrize("message", [
+    "Give honey to a 12-month-old child.",
+    "Give honey to a 17-month-old.",
+    "बच्चे को 15 महीने के बाद शहद दें",
+    "नवजात को शहद न चटाएं",
+    "Dengue me ibuprofen mat lo",
+    "Please enter the discount code at checkout.",
+    "See https://hospital.example/pay-now/ayushman-card-fee",
+])
+def test_limits_of_rules(message):
+    out = fc.check(message)
+    assert out["overall"] == "cant_verify"
+    assert out["scam"]["level"] == "none"
+
+
+@pytest.mark.parametrize("message", [
+    "आठ महीने के शिशु को शहद दें",
+    "Feed a seven month old baby honey",
+    "Dengue mein Disprin kha lena",
+    "Dengue ho to ibuprofen le lijiye",
+])
+def test_other_age_and_medication_forms(message):
+    assert fc.check(message)["overall"] == "dangerous"
