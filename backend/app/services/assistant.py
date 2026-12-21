@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 
 DX_CODES = [p[0] for p in PROCEDURES if p[3] == "diagnostic"]
 DX_NAMES = {p[0]: p[1] for p in PROCEDURES}
+DX_NAMES_HI = {p[0]: p[2] for p in PROCEDURES}
 
 SYSTEM_PROMPT = f"""You are {BRAND}, a healthcare *navigation* assistant for patients in Tier 2 and Tier 3 cities in India.
 
@@ -79,8 +80,18 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
+def _wrong_language(text: str, lang: str, roman: bool) -> bool:
+    """True when a model answered in a different language from the one requested."""
+    devanagari = bool(triage.HINDI_RE.search(text))
+    if lang == "hi":
+        return not devanagari
+    # One shared word ("par", "se") proves nothing in English text; two different ones do.
+    return devanagari or (not roman and len(set(conversation.HINGLISH.findall(text.lower()))) >= 2)
+
+
 def chat(messages: list[dict], lang: str | None = None) -> dict:
     last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    anchor = last_user
     auto = lang is None
     if not lang:
         # Short replies carry the script of the last substantive turn.
@@ -107,7 +118,8 @@ def chat(messages: list[dict], lang: str | None = None) -> dict:
         pc.patient(turns)[0] in ("child", "infant", "child-unspecified") or pc.FAMILY.search(concern) or
         any(q in m["content"] for m in turns if m["role"] == "assistant" for q in pc.AGE)
     ))
-    result, engine = (None, "rules") if local else _generate_and_review(messages, lang)
+    result, engine = (None, "rules") if local else _generate_and_review(
+        messages, lang, roman=roman or (auto and lang == "en" and bool(conversation.HINGLISH.search(anchor.lower()))))
     prior = [m["content"].casefold() for m in messages if m["role"] == "assistant"]
     if result and result["urgency"] == "routine" and any(
         result["reply"].casefold() in (text, text.split("\n\n")[0]) for text in prior
@@ -133,7 +145,7 @@ def chat(messages: list[dict], lang: str | None = None) -> dict:
         _second_opinion(result, messages)
     if result.get("urgency") == "emergency":
         result["show_emergency"] = True
-    result["suggested_tests"] = [{"code": c, "name": DX_NAMES.get(c, c)} for c in result.get("suggested_tests", [])]
+    result["suggested_tests"] = [{"code": c, "name": DX_NAMES.get(c, c), "name_hi": DX_NAMES_HI.get(c)} for c in result.get("suggested_tests", [])]
     result["engine"] = engine
     result["disclaimer"] = DISCLAIMER_HI if result.get("language", lang) == "hi" else DISCLAIMER_EN
     return result
@@ -174,25 +186,35 @@ def _second_opinion(result: dict, messages: list[dict]) -> None:
         result["model_agreement"] = "agree" if chosen[0] in [x["specialty"] for x in ml["specialties"]] else "disagree"
 
 
-def _generate_and_review(messages: list[dict], lang: str) -> tuple[dict | None, str]:
+def _generate_and_review(messages: list[dict], lang: str, *, roman: bool = False) -> tuple[dict | None, str]:
     """The first configured model drafts; a different model reviews the draft for safety."""
     from . import llm
     names = llm.extractors()
     if not names:
         return None, "rules"
-    language = "Hindi" if lang == "hi" else "English or the user's Romanized Hinglish"
-    prompt = SYSTEM_PROMPT + f"\nRequested reply language: {language}. This takes precedence over script matching."
+    language = ("Hindi in Devanagari script" if lang == "hi" else "Romanized Hinglish, like the user's message" if roman
+                else "English only, with no Hindi or Hinglish words")
+    prompt = SYSTEM_PROMPT + f"\nRequested reply language: {language}. Use it for reply, reasons and follow_up_questions alike. "\
+             "This takes precedence over script matching."
     transcript = "\n".join(f"{m['role'].upper()}: {m['content']}" for m in messages[-12:] if m.get("content"))
     draft, writer = None, None
     for n in names:  # fall through to the next model if one is down
         # call_json truncates from the right. Preserve the latest answer on long chats.
         recent = transcript[-llm.MAX_INPUT_CHARS.get(n, 20000):]
         draft = _clean(llm.call_json(n, prompt, recent, RESPONSE_SCHEMA, 1200), lang)
+        if draft and _wrong_language(draft["reply"], lang, roman):
+            draft = None
         if draft:
             writer = n
             break
     if not draft:
         return None, "rules"
+    # The disclaimer, the question and the reason must match the reply, whatever language the model claimed.
+    draft["language"] = lang
+    draft["follow_up_questions"] = [q for q in draft["follow_up_questions"] if not _wrong_language(q, lang, roman)]
+    for s in draft["specialties"]:
+        if _wrong_language(s["reason"], lang, roman):
+            s["reason"] = ""
     reviewer = next((n for n in names if n != writer), None) or llm.judge_provider()
     if not reviewer or reviewer == writer:
         return draft, writer
@@ -205,6 +227,8 @@ def _generate_and_review(messages: list[dict], lang: str) -> tuple[dict | None, 
         draft["urgency"] = max(draft["urgency"], review["urgency"], key=URGENCY_ORDER.index)
     if review.get("safe") is False:
         fixed = review.get("revised_reply")
+        if isinstance(fixed, str) and fixed.strip() and _wrong_language(fixed, lang, roman):
+            return None, "rules"  # unsafe draft and an unusable correction: the offline flow answers instead
         draft["reply"] = fixed.strip() if isinstance(fixed, str) and fixed.strip() else draft["reply"]
         draft["follow_up_questions"] = []
         draft["review_notes"] = [str(p) for p in (review.get("problems") or [])][:3]
@@ -268,6 +292,6 @@ def _emergency(flags: list[str], lang: str, *, roman: bool = False) -> dict:
         reply += (" आप अकेले नहीं हैं — Tele-MANAS हेल्पलाइन 14416 पर 24×7 बात करें।" if lang == "hi"
                   else " You are not alone — call the Tele-MANAS helpline 14416 (24×7, free).")
     return {"reply": reply, "language": lang, "urgency": "emergency", "red_flags": flags,
-            "specialties": [{"specialty": "Emergency", "reason": "Red-flag symptoms detected"}],
+            "specialties": [{"specialty": "Emergency", "reason": "गंभीर लक्षण मिले हैं" if lang == "hi" else "Red-flag symptoms detected"}],
             "suggested_tests": [], "follow_up_questions": [], "show_emergency": True, "engine": "safety-rules",
             "disclaimer": DISCLAIMER_HI if lang == "hi" else DISCLAIMER_EN}

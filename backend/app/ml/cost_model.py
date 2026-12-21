@@ -28,8 +28,8 @@ from sklearn.model_selection import GroupShuffleSplit
 from sklearn.preprocessing import OrdinalEncoder
 from sqlalchemy.orm import Session
 
-from ..config import COST_LABEL, settings
-from ..data.reference import COST_HEADS, ROOM_MULT
+from ..config import COST_LABEL, COST_LABEL_HI, settings
+from ..data.reference import COST_HEADS, COST_HEADS_HI, ROOM_MULT
 from ..models import City, Hospital, HospitalPrice, Procedure
 
 CAT_FEATURES = ["procedure_code", "proc_category", "hospital_category", "room", "age_band"]
@@ -38,6 +38,7 @@ QUANTILES = {"p10": 0.1, "p50": 0.5, "p90": 0.9}
 AGE_BANDS = ["0-17", "18-40", "41-60", "60+"]
 AGE_EFFECT = {"0-17": 0.95, "18-40": 1.0, "41-60": 1.08, "60+": 1.2}
 VERSION = 6  # after changing this or the city data, run: python -m scripts.bundle_cost_model
+SPLIT = "by hospital: 70% train, 10% calibration, 20% test"
 BUNDLED = Path(__file__).with_name("cost_model.joblib")
 TARGET_ROWS = 160_000
 FEATURE_LABELS = {"procedure_code": "Treatment", "proc_category": "Treatment type", "hospital_category": "Hospital type",
@@ -160,7 +161,7 @@ def train(db: Session) -> CostModel:
     cm.metrics = {
         "rows": int(len(df)),
         "distinct_facilities": int(df["hospital_id"].nunique()),
-        "split": "by hospital: 70% train, 10% calibration, 20% test",
+        "split": SPLIT,
         "test_hospitals": int(test_df["hospital_id"].nunique()),
         "mape": float(np.mean(np.abs(p50 - yte) / yte)),
         "baseline_mape": float(np.mean(np.abs(base - yte) / yte)),
@@ -283,7 +284,7 @@ def estimate(db: Session, procedure_code: str, city: str | None = None, city_tie
              "comorbid": int(comorbid), "base_cost_log": math.log(proc.base_cost)}
     p = model.predict(feats)
 
-    breakdown = [{"head": head, "amount": _round(p["p50"] * share), "share": share}
+    breakdown = [{"head": head, "head_hi": COST_HEADS_HI[head], "amount": _round(p["p50"] * share), "share": share}
                  for head, share in COST_HEADS[proc.category].items()]
 
     extras = []
@@ -293,17 +294,21 @@ def estimate(db: Session, procedure_code: str, city: str | None = None, city_tie
             if t:
                 tp = model.predict({**feats, "procedure_code": t.code, "proc_category": t.category, "room": "general",
                                     "base_cost_log": math.log(t.base_cost)})
-                extras.append({"item": f"Pre-procedure: {t.name}", "amount": _round(tp["p50"]), "likelihood": "likely"})
+                extras.append({"item": f"Pre-procedure: {t.name}", "item_hi": f"पहले की जांच: {t.name_hi or t.name}",
+                               "amount": _round(tp["p50"]), "likelihood": "likely"})
         if proc.follow_ups:
             cp = model.predict({**feats, "procedure_code": "CONS-SPL", "proc_category": "consultation",
                                 "room": "general", "base_cost_log": math.log(900)})
             extras.append({"item": f"{proc.follow_ups} follow-up consultation(s)",
+                           "item_hi": f"{proc.follow_ups} फॉलो-अप परामर्श",
                            "amount": _round(cp["p50"] * proc.follow_ups), "likelihood": "likely"})
         if proc.category in ("surgery", "procedure", "therapy"):
             extras.append({"item": "Medicines after discharge (approx. 2–4 weeks)",
+                           "item_hi": "छुट्टी के बाद की दवाइयाँ (लगभग 2–4 हफ़्ते)",
                            "amount": _round(p["p50"] * 0.06), "likelihood": "likely"})
         if proc.los_days >= 2:
             extras.append({"item": "Extra day(s) of stay if recovery is slower",
+                           "item_hi": "ठीक होने में समय लगे तो अतिरिक्त दिन",
                            "amount": _round(p["p50"] * 0.12), "likelihood": "possible"})
 
     extras_total = sum(e["amount"] for e in extras if e["likelihood"] == "likely")
@@ -320,7 +325,8 @@ def estimate(db: Session, procedure_code: str, city: str | None = None, city_tie
                                      "high": _round(p["p90"]) + extras_total},
         "pmjay": pmjay_package(proc, city_tier),
         "cghs": CGHS.get((c.name, proc.code)) if city and c else None,
-        "data_source": {"label": COST_LABEL, "procedure_reference": proc.source,
-                        "model": "Gradient-boosted quantile regression (P10/P50/P90)", "model_metrics": model.metrics},
+        "data_source": {"label": COST_LABEL, "label_hi": COST_LABEL_HI, "procedure_reference": proc.source,
+                        "model": "Gradient-boosted quantile regression (P10/P50/P90)",
+                        "model_hi": "ग्रेडिएंट-बूस्टेड क्वांटाइल रिग्रेशन मॉडल (P10/P50/P90)", "model_metrics": model.metrics},
         "indicative": True,
     }

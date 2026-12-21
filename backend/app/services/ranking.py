@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .money import inr
+
 DEFAULT_WEIGHTS = {"cost": 0.4, "distance": 0.25, "quality": 0.25, "accreditation": 0.1}
 
 
@@ -41,7 +43,7 @@ def rank(candidates: list[dict], weights: dict[str, float] | None = None) -> lis
         sp = {k: round(parts[k][i] * w[k], 3) for k in w}
         c["score"] = round(sum(sp.values()) * 100, 1)
         c["score_parts"] = sp
-        c["reasons"] = _explain(c, sp, cheapest)
+        c["reasons"], c["reasons_hi"] = _explain(c, sp, cheapest)
 
     candidates.sort(key=lambda c: -c["score"])
     for i, c in enumerate(candidates, 1):
@@ -49,22 +51,29 @@ def rank(candidates: list[dict], weights: dict[str, float] | None = None) -> lis
     return candidates
 
 
-def _explain(c: dict, sp: dict, cheapest: float) -> list[str]:
-    reasons = []
+def _explain(c: dict, sp: dict, cheapest: float) -> tuple[list[str], list[str]]:
+    """The same reasons in English and in Hindi, line for line."""
+    out: list[tuple[str, str]] = []
     top = sorted(sp.items(), key=lambda kv: -kv[1])
-    labels = {"cost": "lower cost", "distance": "closer to you",
-              "quality": "higher patient rating" if c.get("rating") is not None else "emergency care and size",
-              "accreditation": "NABH accreditation"}
+    rated = c.get("rating") is not None
+    labels = {"cost": ("lower cost", "कम खर्च"), "distance": ("closer to you", "आपके पास होने"),
+              "quality": ("higher patient rating", "मरीज़ों की अच्छी रेटिंग") if rated
+              else ("emergency care and size", "इमरजेंसी सुविधा और अस्पताल के आकार"),
+              "accreditation": ("NABH accreditation", "NABH मान्यता")}
     strong = [labels[k] for k, v in top if v > 0.05][:2]
     if strong:
-        reasons.append("Ranks well mainly for " + " and ".join(strong) + ".")
+        out.append(("Ranks well mainly for " + " and ".join(s[0] for s in strong) + ".",
+                    "ऊपर आने की मुख्य वजह: " + " और ".join(s[1] for s in strong) + "।"))
     if c["cost"] <= cheapest * 1.001:
-        reasons.append("Lowest estimated cost among the options compared.")
+        out.append(("Lowest estimated cost among the options compared.", "तुलना किए गए विकल्पों में सबसे कम अनुमानित खर्च।"))
     else:
-        reasons.append(f"About ₹{int(c['cost'] - cheapest):,} more than the cheapest option.")
-    reasons.append(f"{c['distance_km']:.1f} km away" + (f" · rated {c['rating']}/5." if c.get("rating") is not None else "."))
+        more = inr(int(c["cost"] - cheapest))
+        out.append((f"About {more} more than the cheapest option.", f"सबसे सस्ते विकल्प से लगभग {more} ज़्यादा।"))
+    out.append((f"{c['distance_km']:.1f} km away" + (f" · rated {c['rating']}/5." if rated else "."),
+                f"{c['distance_km']:.1f} किमी दूर" + (f" · रेटिंग {c['rating']}/5।" if rated else "।")))
     if c.get("accepts_pmjay"):
-        reasons.append("Accepts Ayushman Bharat PM-JAY (eligible patients may be covered).")
+        out.append(("Accepts Ayushman Bharat PM-JAY (eligible patients may be covered).",
+                    "आयुष्मान भारत PM-JAY स्वीकार करता है (पात्र मरीज़ों को कवर मिल सकता है)।"))
     if c.get("emergency_24x7"):
-        reasons.append("24×7 emergency available.")
-    return reasons
+        out.append(("24×7 emergency available.", "24×7 इमरजेंसी उपलब्ध।"))
+    return [en for en, _ in out], [hi for _, hi in out]

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..ml import cost_model
 from ..models import City, Hospital, Procedure
 from .geo import haversine_km
+from .money import inr
 
 CHECKED = "2026-12-21"
 
@@ -195,10 +196,10 @@ def _pmjay_coverage(db: Session, code: str, city: City | None, lat, lng, hospita
                        "note": "The scheme pays the hospital the package rate. Travel, food and stay for the family "
                                "are still yours.",
                        "note_hi": "योजना अस्पताल को पैकेज दर देती है। परिवार का आना-जाना, खाना और ठहरना आपका ही खर्च है।"},
-        "text": (f"If covered, PM-JAY pays the hospital ₹{pk['total']:,} for this package, so the treatment "
-                 f"itself should cost you nothing. Without cover, expect about ₹{without['typical']:,}."),
-        "text_hi": (f"कवर होने पर PM-JAY इस पैकेज के लिए अस्पताल को ₹{pk['total']:,} देता है, इसलिए इलाज का खर्च आपको नहीं "
-                    f"देना चाहिए। कवर के बिना लगभग ₹{without['typical']:,} का अनुमान है।"),
+        "text": (f"If covered, PM-JAY pays the hospital {inr(pk['total'])} for this package, so the treatment "
+                 f"itself should cost you nothing. Without cover, expect about {inr(without['typical'])}."),
+        "text_hi": (f"कवर होने पर PM-JAY इस पैकेज के लिए अस्पताल को {inr(pk['total'])} देता है, इसलिए इलाज का खर्च आपको नहीं "
+                    f"देना चाहिए। कवर के बिना लगभग {inr(without['typical'])} का अनुमान है।"),
         "nearby_pmjay_hospitals": hospitals,
         "hospitals_note": ("PM-JAY listing in our data is an assumption (public hospitals take it), not the official list. "
                            "Confirm empanelment with the hospital or on pmjay.gov.in before you travel."),

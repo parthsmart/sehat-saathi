@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, selectinload
 
-from ..config import COST_LABEL
+from ..config import COST_LABEL, COST_LABEL_HI
 from ..db import get_db
 from ..ml import cost_model
 from ..ml.cost_model import _room_effect
@@ -70,7 +70,8 @@ def compare_categories(body: EstimateIn, db: Session = Depends(get_db)):
         e = cost_model.estimate(db, **{**body.model_dump(), "hospital_category": cat, "nabh": cat == "corporate"},
                                 include_extras=False)
         out.append({"hospital_category": cat, **e["estimate"], "confidence": e["confidence"]["level"]})
-    return {"procedure_code": body.procedure_code, "by_category": out, "label": COST_LABEL}
+    return {"procedure_code": body.procedure_code, "by_category": out, "label": COST_LABEL,
+            "label_hi": COST_LABEL_HI}
 
 
 class CompareIn(BaseModel):
@@ -124,5 +125,6 @@ def compare(body: CompareIn, db: Session = Depends(get_db)):
         cheapest = min(ranked, key=lambda c: c["cost"])
         savings = {"cheapest": cheapest["name"], "most_expensive": most["name"],
                    "difference": most["cost"] - cheapest["cost"]}
-    return {"procedure": {"code": proc.code, "name": proc.name}, "room": room, "results": ranked,
-            "recommended": best["id"] if best else None, "savings": savings, "label": COST_LABEL}
+    return {"procedure": {"code": proc.code, "name": proc.name, "name_hi": proc.name_hi}, "room": room, "results": ranked,
+            "recommended": best["id"] if best else None, "savings": savings,
+            "label": COST_LABEL, "label_hi": COST_LABEL_HI}

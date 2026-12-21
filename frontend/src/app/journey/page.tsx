@@ -6,7 +6,7 @@ import {
   MapPin, Phone, RotateCcw, SearchX, SlidersHorizontal, Sparkles, Bookmark,
 } from "lucide-react";
 import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
-import { useCities, useProcedures } from "@/lib/hooks";
+import { useCatalog } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { PmjayCard, type Pmjay } from "@/components/PmjayCard";
 import {
@@ -28,9 +28,9 @@ type Result = {
   results: Option[];
   pmjay?: Pmjay | null;
   insight: null | { type: string; text: string; text_hi: string; cheapest_procedure_id?: number; cheapest_total_id?: number };
-  assumptions: { transport_label: string; rate_per_km: number; rate_basis: string; outstation_km: number;
-    lodging_per_night: number; food_per_day: number; note: string };
-  label: string;
+  assumptions: { transport_label: string; transport_label_hi?: string; rate_per_km: number; rate_basis: string; rate_basis_hi?: string; outstation_km: number;
+    lodging_per_night: number; food_per_day: number; note: string; note_hi?: string };
+  label: string; label_hi?: string;
   savings?: null | { text: string | null; text_hi: string | null; vs_most_expensive?: { hospital_id: number; name: string; rupees: number; km_closer: number } | null };
 };
 type Parsed = {
@@ -55,8 +55,7 @@ const SEG_COLOR: Record<string, string> = {
 
 export default function Journey() {
   const { t, lang } = useT();
-  const cities = useCities();
-  const procs = useProcedures();
+  const { cities, procs, failed, reload: reloadLists } = useCatalog();
   const [text, setText] = useState("");
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -205,7 +204,7 @@ export default function Journey() {
           <label className="label" htmlFor="dist">{t("j.distance")}</label>
           <span className="num text-[14px] font-semibold text-ink">{distance} {t("c.km")}</span>
         </div>
-        <div className="mt-3"><Range id="dist" value={distance} min={10} max={250} step={5} onChange={setDistance} valueText={`${distance} km`} /></div>
+        <div className="mt-3"><Range id="dist" value={distance} min={10} max={250} step={5} onChange={setDistance} valueText={`${distance} ${t("c.km")}`} /></div>
       </div>
       <fieldset>
         <legend className="label">{t("j.transport")}</legend>
@@ -368,7 +367,7 @@ export default function Journey() {
 
       <div>
         <section className="min-w-0 space-y-6" aria-live="polite" aria-busy={loading}>
-          {err && <ErrorState onRetry={() => setReload((n) => n + 1)} />}
+          {(err || failed) && <ErrorState onRetry={() => { reloadLists(); setReload((n) => n + 1); }} />}
           {loading && !res && (
             <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-9 w-1/2" /><Skeleton className="h-3 w-full" /><Skeleton className="h-24 w-full" /></div>
           )}
@@ -595,12 +594,12 @@ export default function Journey() {
                 <ChevronDown size={18} aria-hidden className="text-sub transition-transform group-open:rotate-180" />
               </summary>
               <div className="space-y-2 px-5 pb-5 text-[13.5px] text-body">
-                <p>{res.label}</p>
+                <p>{pick(lang, res.label, res.label_hi)}</p>
                 <ul className="list-disc space-y-1 pl-5">
-                  <li>{res.assumptions.transport_label}: ₹{res.assumptions.rate_per_km}/km {res.assumptions.rate_basis}</li>
-                  <li>₹{res.assumptions.lodging_per_night}/night beyond {res.assumptions.outstation_km} km</li>
-                  <li>₹{res.assumptions.food_per_day}/day per family member during admission</li>
-                  {res.assumptions.note && <li>{res.assumptions.note}</li>}
+                  <li>{pick(lang, res.assumptions.transport_label, res.assumptions.transport_label_hi)}: {inr(res.assumptions.rate_per_km)}/{t("c.km")} {pick(lang, res.assumptions.rate_basis, res.assumptions.rate_basis_hi)}</li>
+                  <li>{lang === "hi" ? `${res.assumptions.outstation_km} किमी से दूर हो तो ठहरना: ${inr(res.assumptions.lodging_per_night)} प्रति रात` : `${inr(res.assumptions.lodging_per_night)}/night beyond ${res.assumptions.outstation_km} km`}</li>
+                  <li>{lang === "hi" ? `भर्ती के दौरान खाना: ${inr(res.assumptions.food_per_day)} प्रति दिन, हर परिजन के लिए` : `${inr(res.assumptions.food_per_day)}/day per family member during admission`}</li>
+                  {res.assumptions.note && <li>{pick(lang, res.assumptions.note, res.assumptions.note_hi)}</li>}
                 </ul>
                 <p className="text-sub">{t("j.notMedical")}</p>
               </div>

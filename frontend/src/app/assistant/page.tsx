@@ -3,14 +3,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Bot, MapPin, MessageSquarePlus, Phone, RotateCw, SendHorizontal, ShieldCheck, Stethoscope, TestTube2 } from "lucide-react";
 import { api, Facility } from "@/lib/api";
-import { useT, type TKey } from "@/lib/i18n";
+import { pick, useT, type TKey } from "@/lib/i18n";
+import { term } from "@/lib/terms";
 import { CopyButton, useCopy, VoiceButton } from "@/components/ui";
 import BrandMark from "@/components/BrandMark";
 
 type Meta = {
   estimate?: { code: string; city: string | null };
   reply: string; urgency: "routine" | "soon" | "urgent" | "emergency"; specialties: { specialty: string; reason: string }[];
-  suggested_tests: { name: string; code: string }[]; nearest_emergency: Facility[]; disclaimer: string; engine: string;
+  suggested_tests: { name: string; name_hi?: string; code: string }[]; nearest_emergency: Facility[]; disclaimer: string; engine: string;
 };
 type Msg = { role: "user" | "assistant"; content: string; meta?: Meta; error?: boolean };
 
@@ -180,7 +181,7 @@ export default function Assistant() {
 }
 
 function AssistantMeta({ meta }: { meta: Meta }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const reviewed = meta.engine.includes("corrected") ? t("a.corrected") : meta.engine.includes("checked") ? t("a.checked") : null;
   return (
     <div className="mt-3 space-y-3 border-t border-line pt-3">
@@ -190,7 +191,7 @@ function AssistantMeta({ meta }: { meta: Meta }) {
           <ul className="mt-1.5 space-y-1.5">
             {meta.specialties.map((s) => (
               <li key={s.specialty} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2">
-                <span className="min-w-0"><span className="block text-[14px] font-semibold text-ink">{s.specialty}</span><span className="block text-[12.5px] text-sub">{s.reason}</span></span>
+                <span className="min-w-0"><span className="block text-[14px] font-semibold text-ink">{term(lang, s.specialty)}</span>{s.reason && <span className="block text-[12.5px] text-sub">{s.reason}</span>}</span>
                 <Link href={`/discover?specialty=${encodeURIComponent(s.specialty)}`} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-brand-700 hover:bg-brand-50">
                   <MapPin size={14} aria-hidden />{t("a.find")}
                 </Link>
@@ -204,7 +205,7 @@ function AssistantMeta({ meta }: { meta: Meta }) {
           <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-sub"><TestTube2 size={14} aria-hidden />{t("a.tests")}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {meta.suggested_tests.map((x) => (
-              <Link key={x.code} href={`/estimate?code=${x.code}`} className="chip-gray min-h-8 hover:bg-brand-50 hover:text-brand-800">{x.name}<ArrowRight size={13} aria-hidden /></Link>
+              <Link key={x.code} href={`/estimate?code=${x.code}`} className="chip-gray min-h-8 hover:bg-brand-50 hover:text-brand-800">{pick(lang, x.name, x.name_hi)}<ArrowRight size={13} aria-hidden /></Link>
             ))}
           </div>
         </div>
@@ -215,7 +216,7 @@ function AssistantMeta({ meta }: { meta: Meta }) {
           <ul className="mt-1 space-y-1">
             {meta.nearest_emergency.map((h) => (
               <li key={h.id ?? h.name} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{h.name} · {h.distance_km} km</span>
+                <span>{h.name} · {h.distance_km} {t("c.km")}</span>
                 <a href={`tel:${h.phone || "108"}`} className="inline-flex min-h-9 items-center gap-1 font-semibold underline"><Phone size={14} aria-hidden />{h.phone || "108"}</a>
               </li>
             ))}

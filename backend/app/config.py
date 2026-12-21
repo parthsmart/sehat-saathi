@@ -51,3 +51,7 @@ COST_LABEL = (
     "Indicative estimate from our cost model. Facilities are real (OpenStreetMap); their package prices "
     "are modelled on public rate lists (PM-JAY / CGHS), not published by the hospitals. Actual bills vary."
 )
+COST_LABEL_HI = (
+    "हमारे कॉस्ट मॉडल का अनुमान। अस्पताल असली हैं (OpenStreetMap); पैकेज के दाम सरकारी रेट लिस्ट (PM-JAY / CGHS) "
+    "पर आधारित हैं, अस्पतालों ने ये प्रकाशित नहीं किए हैं। असली बिल अलग हो सकता है।"
+)

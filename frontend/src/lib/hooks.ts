@@ -2,16 +2,29 @@
 import { useEffect, useState } from "react";
 import { api, City, ProcedureT } from "./api";
 
-export function useCities() {
-  const [cities, setCities] = useState<City[]>([]);
-  useEffect(() => { api<City[]>("/api/cities").then(setCities).catch(() => {}); }, []);
-  return cities;
+function useList<T>(path: string) {
+  const [items, setItems] = useState<T[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    api<T[]>(path).then((r) => { if (!gone) setItems(r); }).catch(() => { if (!gone) setFailed(true); });
+    return () => { gone = true; };
+  }, [path, attempt]);
+  const reload = () => { setFailed(false); setAttempt((n) => n + 1); };
+  return { items, failed, reload };
 }
 
-export function useProcedures() {
-  const [procs, setProcs] = useState<ProcedureT[]>([]);
-  useEffect(() => { api<ProcedureT[]>("/api/procedures").then(setProcs).catch(() => {}); }, []);
-  return procs;
+export const useCities = () => useList<City>("/api/cities").items;
+export const useProcedures = () => useList<ProcedureT>("/api/procedures").items;
+
+/** Both pick lists, plus whether loading them failed, so a page can say so and offer a retry. */
+export function useCatalog() {
+  const c = useList<City>("/api/cities"), p = useList<ProcedureT>("/api/procedures");
+  return {
+    cities: c.items, procs: p.items, failed: c.failed || p.failed,
+    reload: () => { if (c.failed) c.reload(); if (p.failed) p.reload(); },
+  };
 }
 
 export type GeoStatus = "idle" | "locating" | "ok" | "denied" | "unavailable" | "timeout" | "unsupported";

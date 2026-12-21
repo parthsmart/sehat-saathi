@@ -14,7 +14,7 @@ type Head = { key: string; label: string; label_hi: string; status: Status; evid
 type Analysis = {
   engine: string; procedure: { code: string; name: string; name_hi?: string } | null; quoted_total: number | null; heads: Head[];
   adjusted_total: null | { quoted: number; likely: number; possible_max: number; hidden_likely: number; hidden_possible: number };
-  market_estimate: number | null; questions: { head: string; status: string; en: string; hi: string }[]; note: string;
+  market_estimate: number | null; questions: { head: string; status: string; en: string; hi: string }[]; note: string; note_hi?: string;
   warning?: Warning;
 };
 
@@ -194,7 +194,7 @@ export default function Quote() {
                 );
               })}
             </div>
-            {res.note && <p className="hint mt-4 border-t border-line pt-3">{res.note}</p>}
+            {res.note && <p className="hint mt-4 border-t border-line pt-3">{pick(lang, res.note, res.note_hi)}</p>}
           </section>
 
           <section className="card h-fit" aria-labelledby="ask-h">

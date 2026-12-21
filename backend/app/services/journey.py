@@ -14,19 +14,20 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session, selectinload
 
-from ..config import COST_LABEL
+from ..config import COST_LABEL, COST_LABEL_HI
 from ..ml import cost_model
 from ..ml.cost_model import _room_effect
 from ..models import City, Doctor, Hospital, HospitalPrice, Procedure
 from .geo import haversine_km
 from .insights import journey_savings
+from .money import inr
 from .ranking import quality_signal
 
 # ₹ per km. Bus is per person, car/taxi per vehicle (fuel + driver/fare), synthetic but typical for 2026 UP/MP.
 TRANSPORT = {
-    "bus": {"label": "Bus / shared transport", "per_km": 2.0, "per_person": True, "local_min": 60},
-    "car": {"label": "Own vehicle", "per_km": 7.0, "per_person": False, "local_min": 120},
-    "taxi": {"label": "Hired taxi", "per_km": 13.0, "per_person": False, "local_min": 250},
+    "bus": {"label": "Bus / shared transport", "label_hi": "बस / साझा वाहन", "per_km": 2.0, "per_person": True, "local_min": 60},
+    "car": {"label": "Own vehicle", "label_hi": "अपना वाहन", "per_km": 7.0, "per_person": False, "local_min": 120},
+    "taxi": {"label": "Hired taxi", "label_hi": "किराये की टैक्सी", "per_km": 13.0, "per_person": False, "local_min": 250},
 }
 OUTSTATION_KM = 40          # beyond this, the attendant needs a place to stay during admission
 LODGING_PER_NIGHT = 1100    # budget lodge / dharamshala near the hospital (synthetic)
@@ -85,7 +86,8 @@ def optimize(db: Session, procedure_code: str, lat: float | None = None, lng: fl
 
     if not candidates:
         return {"procedure": _proc(proc), "results": [], "recommended": None, "insight": None,
-                "assumptions": _assumptions(transport, attendants, proc), "label": COST_LABEL}
+                "assumptions": _assumptions(transport, attendants, proc), "label": COST_LABEL,
+                "label_hi": COST_LABEL_HI}
 
     _score(candidates, {**DEFAULT_WEIGHTS, **(weights or {})})
     for c in candidates:
@@ -111,7 +113,7 @@ def optimize(db: Session, procedure_code: str, lat: float | None = None, lng: fl
         "pmjay": cost_model.pmjay_package(proc, rec["city_tier"]),
         "assumptions": _assumptions(transport, attendants, proc),
         "weights": {**DEFAULT_WEIGHTS, **(weights or {})},
-        "label": COST_LABEL,
+        "label": COST_LABEL, "label_hi": COST_LABEL_HI,
     }
 
 
@@ -231,22 +233,22 @@ def _insight(cands: list[dict]) -> dict | None:
     diff = by_proc["total"] - by_total["total"]
     return {
         "type": "twist", "cheapest_procedure_id": by_proc["id"], "cheapest_total_id": by_total["id"],
-        "text": (f"{by_proc['name']} has the lowest procedure price (₹{by_proc['procedure_price']:,}), but once travel, "
-                 f"stay and follow-ups are added, {by_total['name']} costs ₹{diff:,} less overall "
-                 f"(₹{by_total['total']:,} vs ₹{by_proc['total']:,})."),
-        "text_hi": (f"{by_proc['name']} में ऑपरेशन सबसे सस्ता है (₹{by_proc['procedure_price']:,}), लेकिन आना-जाना, ठहरना और "
-                    f"फॉलो-अप जोड़ने पर {by_total['name']} कुल मिलाकर ₹{diff:,} सस्ता पड़ता है।"),
+        "text": (f"{by_proc['name']} has the lowest procedure price ({inr(by_proc['procedure_price'])}), but once travel, "
+                 f"stay and follow-ups are added, {by_total['name']} costs {inr(diff)} less overall "
+                 f"({inr(by_total['total'])} vs {inr(by_proc['total'])})."),
+        "text_hi": (f"{by_proc['name']} में ऑपरेशन सबसे सस्ता है ({inr(by_proc['procedure_price'])}), लेकिन आना-जाना, ठहरना और "
+                    f"फॉलो-अप जोड़ने पर {by_total['name']} कुल मिलाकर {inr(diff)} सस्ता पड़ता है।"),
     }
 
 
 def _reasons(rec: dict, cands: list[dict], budget: int | None) -> list[str]:
-    out = [f"Estimated total journey cost ₹{rec['total']:,} (range ₹{rec['total_range']['low']:,}–₹{rec['total_range']['high']:,})."]
+    out = [f"Estimated total journey cost {inr(rec['total'])} (range {inr(rec['total_range']['low'])}–{inr(rec['total_range']['high'])})."]
     most = max(cands, key=lambda c: c["total"])
     if most["id"] != rec["id"]:
-        out.append(f"About ₹{most['total'] - rec['total']:,} less than {most['name']}.")
+        out.append(f"About {inr(most['total'] - rec['total'])} less than {most['name']}.")
     if budget:
         rem = budget - rec["total"]
-        out.append(f"₹{rem:,} left in your budget." if rem >= 0 else f"₹{-rem:,} over your budget.")
+        out.append(f"{inr(rem)} left in your budget." if rem >= 0 else f"{inr(-rem)} over your budget.")
     out.append("No overnight stay needed." if not rec["nights_away"] else f"Attendant needs about {rec['nights_away']} nights nearby.")
     out.append(f"Typical wait about {rec['wait_days']} days (estimate)"
                + (f" · rated {rec['rating']}/5" if rec.get("rating") is not None else "")
@@ -259,11 +261,13 @@ def _reasons(rec: dict, cands: list[dict], budget: int | None) -> list[str]:
 def _assumptions(transport: str, attendants: int, proc: Procedure) -> dict:
     tr = TRANSPORT[transport]
     return {
-        "transport": transport, "transport_label": tr["label"], "rate_per_km": tr["per_km"],
-        "rate_basis": "per person" if tr["per_person"] else "per vehicle", "attendants": attendants,
+        "transport": transport, "transport_label": tr["label"], "transport_label_hi": tr["label_hi"], "rate_per_km": tr["per_km"],
+        "rate_basis": "per person" if tr["per_person"] else "per vehicle",
+        "rate_basis_hi": "प्रति व्यक्ति" if tr["per_person"] else "प्रति वाहन", "attendants": attendants,
         "outstation_km": OUTSTATION_KM, "lodging_per_night": LODGING_PER_NIGHT, "food_per_day": FOOD_PER_DAY,
         "follow_ups": proc.follow_ups, "typical_stay_days": proc.los_days,
         "note": "Travel, stay and food are planning assumptions, not quotes. Medical figures are indicative.",
+        "note_hi": "यात्रा, ठहरने और खाने के आंकड़े योजना के लिए अनुमान हैं, कोटेशन नहीं। इलाज के आंकड़े भी अनुमानित हैं।",
     }
 
 

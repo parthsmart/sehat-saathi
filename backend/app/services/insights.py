@@ -11,9 +11,10 @@ import math
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..config import COST_LABEL
+from ..config import COST_LABEL, COST_LABEL_HI
 from ..ml import cost_model
 from ..models import City, Doctor, Hospital, Procedure
+from .money import inr as _inr
 
 # Only choices a family can actually make. Age and other conditions are facts about the patient, not levers.
 HOSPITAL_TYPES = ["government", "trust", "private", "corporate"]
@@ -44,10 +45,6 @@ PRIVATE_ROOM = ("Private room", "प्राइवेट कमरा")
 
 def _round(x: float) -> int:
     return int(round(x / 100.0) * 100) if x >= 1000 else int(round(x / 10.0) * 10)
-
-
-def _inr(n: int) -> str:
-    return f"₹{n:,}"
 
 
 def _value_label(factor: str, value) -> tuple[str, str]:
@@ -179,6 +176,7 @@ def model_card(db: Session) -> dict:
         "test_hospitals": m.get("test_hospitals"),
         "training_rows": m.get("rows"),
         "split": m.get("split"),
+        "split_hi": "अस्पताल के हिसाब से: 70% ट्रेनिंग, 10% कैलिब्रेशन, 20% टेस्ट" if m.get("split") == cost_model.SPLIT else None,
     }.items() if v is not None}
     return {
         "name": "Sehat Saathi cost estimator",
@@ -188,23 +186,33 @@ def model_card(db: Session) -> dict:
         "what_it_does_hi": ("किसी इलाज का सामान्य, कम और ज़्यादा खर्च (P10 / P50 / P90) बताता है: शहर, अस्पताल का प्रकार, "
                             "कमरा, NABH, उम्र और दूसरी बीमारियों के आधार पर।"),
         "model": "Gradient-boosted quantile regression (scikit-learn HistGradientBoostingRegressor), one model per quantile.",
+        "model_hi": "ग्रेडिएंट-बूस्टेड क्वांटाइल रिग्रेशन (scikit-learn), हर अनुमान स्तर के लिए अलग मॉडल।",
         "training_data": ("Simulated patient bills generated from reference price tables set in the ballpark of public "
                           "Indian rate lists (PM-JAY Health Benefit Package, CGHS). These are not real hospital bills."),
         "training_data_hi": "सार्वजनिक दर-सूचियों (PM-JAY, CGHS) के आसपास बनाए गए सिम्युलेटेड बिल। ये असली अस्पताल के बिल नहीं हैं।",
         "data_sources": [
-            {"name": "Facilities", "kind": "real", "source": "OpenStreetMap contributors (ODbL)",
+            {"name": "Facilities", "name_hi": "अस्पताल व क्लिनिक", "kind": "real", "source": "OpenStreetMap contributors (ODbL)",
+             "source_hi": "OpenStreetMap योगदानकर्ता (ODbL)",
              "url": "https://www.openstreetmap.org/copyright"},
-            {"name": "PM-JAY package rates", "kind": "real", "source": "National Health Authority, Health Benefit Package",
+            {"name": "PM-JAY package rates", "name_hi": "PM-JAY पैकेज दरें", "kind": "real",
+             "source": "National Health Authority, Health Benefit Package",
+             "source_hi": "राष्ट्रीय स्वास्थ्य प्राधिकरण, हेल्थ बेनिफिट पैकेज",
              "url": "https://pmjay.gov.in"},
-            {"name": "City coordinates", "kind": "real", "source": "Public geographic data"},
-            {"name": "Hospital prices, doctors, ratings, wait times", "kind": "synthetic",
-             "source": "Generated for this prototype and labelled as estimates in the app"},
+            {"name": "City coordinates", "name_hi": "शहरों की लोकेशन", "kind": "real", "source": "Public geographic data",
+             "source_hi": "सार्वजनिक भौगोलिक डेटा"},
+            {"name": "Hospital prices, doctors, ratings, wait times",
+             "name_hi": "अस्पताल की कीमतें, डॉक्टर, रेटिंग, इंतज़ार का समय", "kind": "synthetic",
+             "source": "Generated for this prototype and labelled as estimates in the app",
+             "source_hi": "इस प्रोटोटाइप के लिए बनाया गया, ऐप में अनुमान लिखा रहता है"},
         ],
         "counts": counts,
         "performance": performance,
         "performance_note": ("Measured on hospitals the model never saw in training. 'Baseline' is a simple per-treatment "
                              "price list, so the gap shows what the model adds. Because the test bills are simulated too, "
                              "these numbers show the method works, not how close it is to real bills."),
+        "performance_note_hi": ("यह जाँच उन अस्पतालों पर हुई जो मॉडल ने ट्रेनिंग में नहीं देखे थे। तुलना हर इलाज की सीधी दर-सूची से है, "
+                                "इसलिए अंतर बताता है कि मॉडल कितना बेहतर है। टेस्ट बिल भी सिम्युलेटेड हैं, इसलिए ये आंकड़े "
+                                "दिखाते हैं कि तरीका काम करता है, यह नहीं कि असली बिल से कितना मेल है।"),
         "calibration": ({"method": "Conformalised quantile regression on held-out calibration hospitals",
                          "target_coverage": "80%", "log_offset": m.get("cqr_offset_log")}
                         if m.get("cqr_offset_log") is not None else None),
@@ -212,15 +220,28 @@ def model_card(db: Session) -> dict:
         "outside_check": m.get("pmjay_check"),
         "intended_use": ["Rough budgeting before treatment", "Comparing hospital types and journeys",
                          "Spotting a quote that looks far off"],
+        "intended_use_hi": ["इलाज से पहले मोटा बजट बनाना", "अस्पताल के प्रकार और इलाज के रास्तों की तुलना",
+                            "बहुत ज़्यादा या कम लगने वाला कोटेशन पहचानना"],
         "not_for": ["A final bill or a hospital quote", "Insurance or scheme claims",
                     "Medical decisions: always follow your doctor"],
+        "not_for_hi": ["अंतिम बिल या अस्पताल का कोटेशन", "बीमा या योजना के क्लेम",
+                       "इलाज के फ़ैसले: हमेशा अपने डॉक्टर की सलाह मानें"],
         "limitations": [
             "Trained on simulated bills, so real prices can differ a lot, especially for rare treatments.",
             "Does not know a specific hospital's package, discounts or the patient's actual condition.",
             "Complications, implants and long stays can push the bill above the high estimate.",
             "Wider ranges and a 'low' confidence label mean less data backs the estimate.",
         ],
+        "limitations_hi": [
+            "मॉडल सिम्युलेटेड बिलों से सीखा है, इसलिए असली कीमतें काफ़ी अलग हो सकती हैं, खासकर कम होने वाले इलाजों में।",
+            "इसे किसी अस्पताल के पैकेज, छूट या मरीज़ की असली हालत की जानकारी नहीं है।",
+            "जटिलता, इम्प्लांट और लंबी भर्ती से बिल ज़्यादा वाले अनुमान से भी ऊपर जा सकता है।",
+            "बड़ी रेंज और 'कम' भरोसे का मतलब है कि अनुमान के पीछे कम डेटा है।",
+        ],
         "safety": ("Emergency phrases are caught by fixed rules before any AI model runs, and the app shows 108 / 112. "
                    "Language models only read the user's text; prices always come from this cost model."),
+        "safety_hi": ("आपातकाल के वाक्य किसी भी AI मॉडल से पहले तय नियमों से पकड़े जाते हैं और ऐप 108 / 112 दिखाता है। "
+                      "भाषा मॉडल सिर्फ़ आपका लिखा पढ़ते हैं; कीमतें हमेशा इसी खर्च मॉडल से आती हैं।"),
         "label": COST_LABEL,
+        "label_hi": COST_LABEL_HI,
     }

@@ -48,6 +48,7 @@ const D = {
   "c.copy": ["Copy", "कॉपी करें"],
   "c.copied": ["Copied", "कॉपी हो गया"],
   "c.km": ["km", "किमी"],
+  "c.between": ["Likely between {a} and {b}.", "संभावित खर्च {a} से {b} के बीच।"],
   "c.days": ["days", "दिन"],
   "c.optional": ["optional", "वैकल्पिक"],
   "c.close": ["Close", "बंद करें"],

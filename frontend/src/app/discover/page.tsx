@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ExternalLink, LocateFixed, MapPin, Phone, SlidersHorizontal, X } from "lucide-react";
 import { api, Facility, inr } from "@/lib/api";
-import { useCities, useGeo, useProcedures } from "@/lib/hooks";
+import { useCatalog, useGeo } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { EmptyState, ErrorState, Range, Sheet, Skeleton } from "@/components/ui";
 import faculty from "./faculty.json";
+import { doctorName, term } from "@/lib/terms";
 import { DoctorList, todayKey, WEEK, type DoctorHit } from "@/components/DoctorList";
 import { osmUrl, Rating, SourceChip, type Sourced } from "@/components/SourceChip";
 
@@ -24,8 +25,7 @@ type Detail = Facility & Sourced & {
 
 export default function Discover() {
   const { t, lang } = useT();
-  const cities = useCities();
-  const procs = useProcedures();
+  const { cities, procs, failed, reload } = useCatalog();
   const [city, setCity] = useState("Lucknow");
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [f, setF] = useState({ specialty: "", facility_type: "", procedure: "", max_distance_km: 25, emergency: false, pmjay: false, nabh: false, sort: "distance" });
@@ -164,7 +164,7 @@ export default function Discover() {
           <label className="label" htmlFor="d-lang">{t("d.lang")}</label>
           <select id="d-lang" className="input mt-1.5" value={df.language} onChange={(e) => setD("language", e.target.value)}>
             <option value="">{t("d.any")}</option>
-            {Array.from(new Set([...(docs?.languages ?? []), ...(df.language ? [df.language] : [])])).map((l) => <option key={l} value={l}>{l}</option>)}
+            {Array.from(new Set([...(docs?.languages ?? []), ...(df.language ? [df.language] : [])])).map((l) => <option key={l} value={l}>{term(lang, l)}</option>)}
           </select>
         </div>
         <div>
@@ -186,7 +186,7 @@ export default function Discover() {
         <label className="label" htmlFor="d-spec">{t("d.specialty")}</label>
         <select id="d-spec" className="input mt-1.5" value={f.specialty} onChange={(e) => set("specialty", e.target.value)}>
           <option value="">{t("d.any")}</option>
-          {SPECIALTIES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {SPECIALTIES.map((s) => <option key={s} value={s}>{term(lang, s)}</option>)}
         </select>
       </div>
       {mode === "doc" ? docFilters : <>
@@ -214,7 +214,7 @@ export default function Discover() {
       </>}
       <div>
         <p className="label" aria-hidden>{t("d.within", { n: f.max_distance_km })}</p>
-        <Range min={2} max={60} value={f.max_distance_km} onChange={(v) => set("max_distance_km", v)} label={t("d.within", { n: f.max_distance_km })} valueText={`${f.max_distance_km} km`} />
+        <Range min={2} max={60} value={f.max_distance_km} onChange={(v) => set("max_distance_km", v)} label={t("d.within", { n: f.max_distance_km })} valueText={`${f.max_distance_km} ${t("c.km")}`} />
       </div>
     </div>
   );
@@ -224,13 +224,14 @@ export default function Discover() {
 
   const toolbar = (
     <div className="space-y-2">
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 *:shrink-0 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        <div role="group" aria-label={t("d.mode")} className="seg grid-cols-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t("d.mode")} className="seg w-full grid-cols-2 sm:w-auto">
           <button type="button" className="seg-btn px-4" aria-pressed={mode === "hosp"} onClick={() => switchMode("hosp")}>{t("d.modeHosp")}</button>
           <button type="button" className="seg-btn px-4" aria-pressed={mode === "doc"} onClick={() => switchMode("doc")}>{t("d.modeDoc")}</button>
         </div>
         <label className="sr-only" htmlFor="d-city">{t("d.city")}</label>
-        <select id="d-city" className="input w-auto min-w-[150px] rounded-full" value={city} onChange={(e) => { setCity(e.target.value); setFromGps(false); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
+        <select id="d-city" className="input w-auto min-w-[130px] flex-1 rounded-full sm:min-w-[150px] sm:flex-none" value={city} onChange={(e) => { setCity(e.target.value); setFromGps(false); const c = cities.find((x) => x.name === e.target.value); if (c) setCenter({ lat: c.lat, lng: c.lng }); }}>
+          {!cities.length && <option>{city}</option>}
           {cities.map((c) => <option key={c.name}>{c.name}</option>)}
         </select>
         <button type="button" onClick={locate} disabled={geo.status === "locating"} className={pill(fromGps && geo.status === "ok")}>
@@ -280,7 +281,7 @@ export default function Discover() {
 
       <div>
         <div className="min-w-0 space-y-4">
-          {err && <ErrorState onRetry={mode === "doc" ? loadDocs : load} />}
+          {(err || failed) && <ErrorState onRetry={() => { reload(); if (mode === "doc") loadDocs(); else load(); }} />}
           {mode === "doc" ? (
             <>
               {faculty.some(d => d.city === city && (!f.specialty || f.specialty === d.specialty)) && (
@@ -289,7 +290,7 @@ export default function Discover() {
                   <ul className="divide-y divide-line">
                     {faculty.filter(d => d.city === city && (!f.specialty || f.specialty === d.specialty)).map(d => (
                       <li key={d.url + d.name} className="py-2">
-                        <strong>{d.name}</strong> · {d.specialty} · {d.institution}, {d.city} · {" "}
+                        <strong>{d.name}</strong> · {term(lang, d.specialty)} · {d.institution}, {d.city} · {" "}
                         <a href={d.url} target="_blank" rel="noreferrer" className="text-sm underline">
                           {lang === "hi" ? "स्रोत" : "Source"} ({d.as_of})
                         </a>
@@ -299,7 +300,7 @@ export default function Discover() {
                   <p className="hint">{lang === "hi" ? "ओपीडी का समय और शुल्क अस्पताल से पूछें।" : "Confirm OPD hours and fees with the hospital. Fee and schedule filters apply to sample profiles."}</p>
                 </section>
               )}
-              <section className="card p-0" aria-label={t("d.modeDoc")}>
+              <section className={`card p-0 ${failed && !docs ? "hidden" : ""}`} aria-label={t("d.modeDoc")}>
                 <DoctorList items={docs?.results ?? null} onHospital={(id) => open({ id })} highlightDay={df.day} />
               </section>
               <p className="hint">{t("d.docNote")}</p>
@@ -312,7 +313,7 @@ export default function Discover() {
             <section className={`card p-0 ${view === "list" ? "" : "hidden"} lg:block lg:max-h-[460px] lg:overflow-y-auto`} aria-label={t("d.list")}>
               {liveState === "loading" && <p className="hint border-b border-line px-4 py-2.5" aria-live="polite">{t("d.liveLoading")}</p>}
               {liveState === "error" && <p className="hint border-b border-line px-4 py-2.5 text-warn">{t("d.liveError")}</p>}
-              {shown === null ? (
+              {shown === null ? !failed && (
                 <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
               ) : shown.length === 0 ? (
                 <EmptyState icon={MapPin} title={t("d.empty")} body={t("d.emptySub")} />
@@ -326,7 +327,7 @@ export default function Discover() {
                         className={`w-full px-4 py-3.5 text-left hover:bg-surface-2 ${on ? "bg-brand-50" : ""}`}>
                         <div className="flex justify-between gap-3">
                           <span className="font-semibold text-ink">{r.name}</span>
-                          {r.distance_km != null && <span className="num shrink-0 text-[13px] text-sub">{r.distance_km} km</span>}
+                          {r.distance_km != null && <span className="num shrink-0 text-[13px] text-sub">{r.distance_km} {t("c.km")}</span>}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px]">
                           <span className="chip-gray">{t(`c.cat.${r.category}` as TKey)}</span>
@@ -334,7 +335,7 @@ export default function Discover() {
                           <Rating value={r.rating} />
                           {r.emergency_24x7 && <span className="chip bg-bad-bg text-bad">24×7</span>}
                           {r.pmjay_empanelled ? (
-                            <span className="chip" title={r.pmjay_source}>PM-JAY empanelled (official list, {r.pmjay_as_of})</span>
+                            <span className="chip" title={r.pmjay_source}>{lang === "hi" ? "PM-JAY सूची में (आधिकारिक," : "PM-JAY empanelled (official list,"} {r.pmjay_as_of})</span>
                           ) : r.facility_type === "hospital" && (
                             <span className="chip-gray">{lang === "hi" ? "PM-JAY पोर्टल पर जाँचें" : "Check on the PM-JAY portal"}</span>
                           )}
@@ -372,7 +373,7 @@ export default function Discover() {
                 <SourceChip f={selected} />
                   {selected.pmjay_empanelled && (
                     <a className="chip underline" target="_blank" rel="noreferrer" href={selected.pmjay_source}>
-                      PM-JAY empanelled (official list, {selected.pmjay_as_of})
+                      {lang === "hi" ? "PM-JAY सूची में (आधिकारिक," : "PM-JAY empanelled (official list,"} {selected.pmjay_as_of})
                     </a>
                   )}
                 <Rating value={selected.rating} />
@@ -380,8 +381,8 @@ export default function Discover() {
               </div>
               {selected.id < 0 ? <p className="notice mt-4">{t("d.liveNote")}</p> : <>
               <dl className="mt-4 space-y-2 text-[14px]">
-                <div><dt className="inline font-semibold text-ink">{t("d.specialties")}: </dt><dd className="inline text-body">{selected.specialties.join(", ")}</dd></div>
-                <div><dt className="inline font-semibold text-ink">{t("d.services")}: </dt><dd className="inline text-body">{selected.services.join(", ")}</dd></div>
+                <div><dt className="inline font-semibold text-ink">{t("d.specialties")}: </dt><dd className="inline text-body">{selected.specialties.map((s) => term(lang, s)).join(", ")}</dd></div>
+                <div><dt className="inline font-semibold text-ink">{t("d.services")}: </dt><dd className="inline text-body">{selected.services.map((s) => term(lang, s)).join(", ")}</dd></div>
               </dl>
               <div className="mt-5 grid gap-6 md:grid-cols-2">
                 <div>
@@ -390,7 +391,7 @@ export default function Discover() {
                   <ul className="mt-2 divide-y divide-line text-[14px]">
                     {selected.doctors.map((d) => (
                       <li key={d.id} className="flex items-start justify-between gap-3 py-2.5">
-                        <span><span className="block font-medium text-ink">{d.name}</span><span className="block text-[12.5px] text-sub">{d.specialty} · {t("d.yrs", { n: d.experience_years })}</span></span>
+                        <span><span className="block font-medium text-ink">{doctorName(lang, d.name)}</span><span className="block text-[12.5px] text-sub">{term(lang, d.specialty)} · {t("d.yrs", { n: d.experience_years })}</span></span>
                         <span className="text-right"><span className="num block font-semibold text-ink">{inr(d.consultation_fee)}</span><span className="block text-[11.5px] text-muted">{t("d.fee")}</span></span>
                       </li>
                     ))}
@@ -401,7 +402,7 @@ export default function Discover() {
                   <p className="hint mt-1">{t("src.estPrices")}</p>
                   <ul className="mt-2 max-h-72 divide-y divide-line overflow-y-auto text-[14px]">
                     {selected.prices.map((p) => (
-                      <li key={p.code} className="flex justify-between gap-3 py-2.5"><span className="text-body">{p.name}</span><span className="num shrink-0 font-medium text-ink">{inr(p.price)}</span></li>
+                      <li key={p.code} className="flex justify-between gap-3 py-2.5"><span className="text-body">{pick(lang, p.name, procs.find((x) => x.code === p.code)?.name_hi)}</span><span className="num shrink-0 font-medium text-ink">{inr(p.price)}</span></li>
                     ))}
                   </ul>
                 </div>

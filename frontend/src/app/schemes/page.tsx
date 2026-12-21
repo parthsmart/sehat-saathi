@@ -199,7 +199,7 @@ export default function Schemes() {
                 {cov.nearby_pmjay_hospitals.slice(0, 5).map((h) => (
                   <li key={h.id} className="flex items-center justify-between gap-3 py-2.5 text-[14.5px]">
                     <Link href={`/discover?hospital=${h.id}`} className="font-medium text-ink hover:text-brand-700">{h.name}</Link>
-                    <span className="num shrink-0 text-sub">{h.distance_km} km</span>
+                    <span className="num shrink-0 text-sub">{h.distance_km} {lang === "hi" ? "किमी" : "km"}</span>
                   </li>
                 ))}
               </ul>

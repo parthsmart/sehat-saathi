@@ -2,6 +2,7 @@
 import { Building2, Languages, Phone, Stethoscope } from "lucide-react";
 import { inr } from "@/lib/api";
 import { useT, type TKey } from "@/lib/i18n";
+import { doctorName, term } from "@/lib/terms";
 import { EmptyState, Skeleton } from "@/components/ui";
 
 export type DoctorHit = {
@@ -16,7 +17,7 @@ export const todayKey = () => WEEK[(new Date().getDay() + 6) % 7];
 export function DoctorList({ items, onHospital, highlightDay }: {
   items: DoctorHit[] | null; onHospital: (id: number) => void; highlightDay: string;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   if (items === null) return <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>;
   if (!items.length) return <EmptyState icon={Stethoscope} title={t("d.docEmpty")} body={t("d.emptySub")} />;
   const today = todayKey();
@@ -26,8 +27,8 @@ export function DoctorList({ items, onHospital, highlightDay }: {
         <li key={d.id} className="px-4 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-semibold text-ink">{d.name}</p>
-              <p className="text-[13px] text-sub">{d.specialty} · {t("d.yrs", { n: d.experience_years })}</p>
+              <p className="font-semibold text-ink">{doctorName(lang, d.name)}</p>
+              <p className="text-[13px] text-sub">{term(lang, d.specialty)} · {t("d.yrs", { n: d.experience_years })}</p>
             </div>
             <p className="shrink-0 text-right">
               <span className="num block text-[17px] font-semibold text-ink">{inr(d.consultation_fee)}</span>
@@ -40,7 +41,7 @@ export function DoctorList({ items, onHospital, highlightDay }: {
             <span className="font-medium">{d.hospital.name}</span>
             <span className="chip-gray text-[12px]">{t(`c.cat.${d.hospital.category}` as TKey)}</span>
             {d.hospital.accepts_pmjay && <span className="chip text-[12px]">PM-JAY</span>}
-            {d.distance_km != null && <span className="num text-sub">· {d.distance_km} km</span>}
+            {d.distance_km != null && <span className="num text-sub">· {d.distance_km} {t("c.km")}</span>}
           </p>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -56,7 +57,7 @@ export function DoctorList({ items, onHospital, highlightDay }: {
                 );
               })}
             </ul>
-            <span className="flex items-center gap-1.5 text-[12.5px] text-sub"><Languages size={14} aria-hidden />{d.languages.join(", ")}</span>
+            <span className="flex items-center gap-1.5 text-[12.5px] text-sub"><Languages size={14} aria-hidden />{d.languages.map((l) => term(lang, l)).join(", ")}</span>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">

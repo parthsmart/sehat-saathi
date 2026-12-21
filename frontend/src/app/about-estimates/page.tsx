@@ -7,13 +7,14 @@ import { pick, useT } from "@/lib/i18n";
 import { ErrorState, Skeleton } from "@/components/ui";
 
 type Card = {
-  name?: string; what_it_does?: string; what_it_does_hi?: string; model?: string;
+  name?: string; what_it_does?: string; what_it_does_hi?: string; model?: string; model_hi?: string;
   training_data?: string; training_data_hi?: string;
-  data_sources?: { name: string; kind: "real" | "synthetic"; source: string; url?: string }[];
+  data_sources?: { name: string; name_hi?: string; kind: "real" | "synthetic"; source: string; source_hi?: string; url?: string }[];
   counts?: Record<string, number>;
-  performance?: Partial<{ median_error: string; baseline_median_error: string; mean_absolute_error_inr: number; range_coverage: string; test_hospitals: number; training_rows: number; split: string }>;
-  performance_note?: string | null;
+  performance?: Partial<{ median_error: string; baseline_median_error: string; mean_absolute_error_inr: number; range_coverage: string; test_hospitals: number; training_rows: number; split: string; split_hi: string }>;
+  performance_note?: string | null; performance_note_hi?: string;
   intended_use?: string[]; not_for?: string[]; limitations?: string[]; safety?: string | null; label?: string | null;
+  intended_use_hi?: string[]; not_for_hi?: string[]; limitations_hi?: string[]; safety_hi?: string; label_hi?: string;
 };
 
 const COUNT_LABEL: Record<string, [string, string]> = {
@@ -23,7 +24,8 @@ const COUNT_LABEL: Record<string, [string, string]> = {
 
 export default function AboutEstimates() {
   const { lang } = useT();
-  const L = (en: string, hi: string) => pick(lang, en, hi);
+  const L = (en: string, hi?: string) => pick(lang, en, hi ?? en);
+  const list = (en: string[], hi?: string[]) => (lang === "hi" && hi) || en;
   const [c, setC] = useState<Card | null>(null);
   const [err, setErr] = useState(false);
   const load = () => { setErr(false); api<Card>("/api/model-card").then(setC).catch(() => setErr(true)); };
@@ -59,7 +61,7 @@ export default function AboutEstimates() {
                 </div>
               ))}
             </dl>
-            {c.performance_note && <p className="mt-3 text-[14px] leading-relaxed text-sub">{c.performance_note}</p>}
+            {c.performance_note && <p className="mt-3 text-[14px] leading-relaxed text-sub">{L(c.performance_note, c.performance_note_hi)}</p>}
           </section>
         )}
 
@@ -67,7 +69,7 @@ export default function AboutEstimates() {
           <section aria-labelledby="data-h" className="space-y-3">
             <h2 id="data-h" className="text-[20px] font-semibold">{L("What it learned from", "इसने किससे सीखा")}</h2>
             {c.training_data && <p className="text-[15.5px] leading-relaxed text-body">{pick(lang, c.training_data, c.training_data_hi ?? c.training_data)}</p>}
-            {c.model && <p className="text-[14px] text-sub">{c.model}{p.training_rows ? ` · ${p.training_rows.toLocaleString("en-IN")} ${L("training rows", "ट्रेनिंग पंक्तियाँ")}` : ""}{p.split ? ` · ${p.split}` : ""}</p>}
+            {c.model && <p className="text-[14px] text-sub">{L(c.model, c.model_hi)}{p.training_rows ? ` · ${p.training_rows.toLocaleString("en-IN")} ${L("training rows", "ट्रेनिंग पंक्तियाँ")}` : ""}{p.split ? ` · ${L(p.split, p.split_hi)}` : ""}</p>}
           </section>
         )}
 
@@ -77,10 +79,10 @@ export default function AboutEstimates() {
             <ul className="mt-3 divide-y divide-line border-y border-line">
               {c.data_sources.map((d) => (
                 <li key={d.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-[14.5px]">
-                  <span className="font-medium text-ink">{d.name}</span>
+                  <span className="font-medium text-ink">{L(d.name, d.name_hi)}</span>
                   <span className="flex items-center gap-2 text-sub">
                     <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${d.kind === "real" ? "bg-ok-bg text-ok" : "bg-[#fff4d6] text-[#8a5a00]"}`}>{d.kind === "real" ? L("Real", "असली") : L("Simulated", "सिम्युलेटेड")}</span>
-                    {d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-ink">{d.source}<ArrowUpRight size={13} aria-hidden /></a> : d.source}
+                    {d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-ink">{L(d.source, d.source_hi)}<ArrowUpRight size={13} aria-hidden /></a> : L(d.source, d.source_hi)}
                   </span>
                 </li>
               ))}
@@ -97,13 +99,13 @@ export default function AboutEstimates() {
           {c.intended_use && c.intended_use.length > 0 && (
             <div>
               <h2 className="text-[17px] font-semibold">{L("Good for", "किसके लिए ठीक")}</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14.5px] text-body">{c.intended_use.map((x) => <li key={x}>{x}</li>)}</ul>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14.5px] text-body">{list(c.intended_use, c.intended_use_hi).map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
           )}
           {c.not_for && c.not_for.length > 0 && (
             <div>
               <h2 className="text-[17px] font-semibold">{L("Not for", "किसके लिए नहीं")}</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14.5px] text-body">{c.not_for.map((x) => <li key={x}>{x}</li>)}</ul>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14.5px] text-body">{list(c.not_for, c.not_for_hi).map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
           )}
         </section>
@@ -111,17 +113,17 @@ export default function AboutEstimates() {
         {c.limitations && c.limitations.length > 0 && (
           <section>
             <h2 className="text-[20px] font-semibold">{L("Limits to keep in mind", "इन सीमाओं का ध्यान रखें")}</h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-body">{c.limitations.map((x) => <li key={x}>{x}</li>)}</ul>
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-body">{list(c.limitations, c.limitations_hi).map((x) => <li key={x}>{x}</li>)}</ul>
           </section>
         )}
 
         {c.safety && (
           <section className="rounded-2xl border border-line bg-surface-2 p-5">
             <h2 className="text-[17px] font-semibold">{L("Safety", "सुरक्षा")}</h2>
-            <p className="mt-1.5 text-[14.5px] text-body">{c.safety}</p>
+            <p className="mt-1.5 text-[14.5px] text-body">{L(c.safety, c.safety_hi)}</p>
           </section>
         )}
-        {c.label && <p className="text-[13px] text-muted">{c.label}</p>}
+        {c.label && <p className="text-[13px] text-muted">{L(c.label, c.label_hi)}</p>}
       </>}
     </article>
   );

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..ml import cost_model
 from . import llm
+from .money import inr as _inr
 from .nlu import PROC_BY_CODE, PROC_CODES, PROC_KEYWORDS
 
 # key, label, label_hi, regex for the head, share of procedure P50 used to estimate a gap
@@ -136,6 +137,8 @@ def analyze(db: Session, text: str, procedure_code: str | None = None, city_tier
         "questions": [q for q in questions if q],
         "note": "Gap amounts are indicative ML estimates for a similar hospital, not this hospital's charges. "
                 "Confirm every item in writing before paying an advance.",
+        "note_hi": "छूटे हुए खर्च की रकम मिलते-जुलते अस्पताल के लिए मॉडल का अनुमान है, इस अस्पताल के दाम नहीं। "
+                   "एडवांस देने से पहले हर मद लिखित में पक्की करें।",
     }
 
 
@@ -223,15 +226,6 @@ NO_CAP_RE = re.compile(r"complication|emergency|icu|if required|if needed|अग
 CHANGE_RE = re.compile(r"subject to change|may (?:change|vary|increase)|rates? (?:can|could|may) (?:change|vary)|tentative|approx(?:imate|\.)?|provisional|बदल सकत", re.I)
 PRESSURE_RE = re.compile(r"(?:full|100\s*%|entire) (?:payment|amount)?\s*(?:in )?advance|non[- ]?refundable|cash only|only cash|no (?:receipt|bill)|without (?:receipt|bill)|pay (?:today|immediately|now)|offer valid (?:today|till today)|today only|नकद ही|वापस नहीं", re.I)
 TOTAL_LINE_RE = re.compile(r"\b(?:grand total|total amount|total|net payable|amount payable)\b", re.I)
-
-
-def _inr(n: int) -> str:
-    s = str(int(n))
-    if len(s) > 3:
-        head, tail = s[:-3], s[-3:]
-        head = ",".join([head[max(0, i - 2):i] for i in range(len(head), 0, -2)][::-1])
-        s = f"{head},{tail}"
-    return f"₹{s}"
 
 
 def _flag(code: str, severity: str, en: str, hi: str, evidence: list[str] | None = None) -> dict:

@@ -181,6 +181,14 @@ COST_HEADS = {
     },
 }
 
+COST_HEADS_HI = {
+    "Doctor fee": "डॉक्टर की फीस", "Test charges": "जांच शुल्क", "Reporting / consumables": "रिपोर्ट व उपभोग्य सामग्री",
+    "Procedure charges": "प्रक्रिया शुल्क", "Medicines & drugs": "दवाइयाँ", "Room & nursing": "कमरा व नर्सिंग",
+    "Consumables": "उपभोग्य सामग्री", "Doctor / specialist fee": "डॉक्टर / विशेषज्ञ की फीस", "Medicines": "दवाइयाँ",
+    "Surgeon & anaesthetist fee": "सर्जन व एनेस्थीसिया शुल्क", "OT charges": "ऑपरेशन थिएटर शुल्क",
+    "Implants & consumables": "इम्प्लांट व उपभोग्य सामग्री", "In-patient diagnostics": "भर्ती के दौरान जांचें",
+}
+
 HOSPITAL_PREFIXES = ["City", "Sanjeevani", "Arogya", "Jeevan", "Shree", "Sai", "Medilife", "CarePoint",
                      "Navjeevan", "Swasthya", "Lifeline", "Metro", "Sunrise", "Apex", "Dhanvantari"]
 DOCTOR_FIRST = ["Amit", "Priya", "Rahul", "Neha", "Suresh", "Anita", "Vikram", "Kavita", "Rajesh", "Sunita",

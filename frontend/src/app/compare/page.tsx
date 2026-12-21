@@ -3,17 +3,17 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plus, Scale } from "lucide-react";
 import { api, inr, ROOMS } from "@/lib/api";
-import { useCities, useProcedures } from "@/lib/hooks";
+import { useCatalog } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { ConfidenceTag, EmptyState, ErrorState, Range, Skeleton } from "@/components/ui";
 import { Rating, SourceChip } from "@/components/SourceChip";
 
 type Hosp = {
   id: number; rank: number; score: number; name: string; category: string; distance_km: number; rating: number | null; source?: string; cost: number;
-  ml_range: { low: number; high: number }; confidence: string; score_parts: Record<string, number>; reasons: string[];
+  ml_range: { low: number; high: number }; confidence: string; score_parts: Record<string, number>; reasons: string[]; reasons_hi?: string[];
 };
 type Res = {
-  procedure: { code: string; name: string; name_hi?: string }; results: Hosp[]; recommended: number | null; label: string;
+  procedure: { code: string; name: string; name_hi?: string }; results: Hosp[]; recommended: number | null; label: string; label_hi?: string;
   savings: null | { cheapest: string; most_expensive: string; difference: number };
 };
 const PRIORITIES = ["cost", "distance", "quality", "accreditation"] as const;
@@ -21,8 +21,7 @@ const PART_COLOR = ["bg-brand-700", "bg-accent", "bg-amber-400", "bg-brand-300"]
 
 export default function Compare() {
   const { t, lang } = useT();
-  const cities = useCities();
-  const procs = useProcedures();
+  const { cities, procs, failed, reload } = useCatalog();
   const [code, setCode] = useState("SX-CAT");
   const [city, setCity] = useState("Lucknow");
   const [room, setRoom] = useState("general");
@@ -53,9 +52,9 @@ export default function Compare() {
     if (!res) return;
     try {
       const plans = await api<{ id: number }[]>("/api/plans");
-      const item = { kind: "procedure", title: `${res.procedure.name} at ${h.name}`, hospital_id: h.id, estimated_cost: h.cost };
+      const item = { kind: "procedure", title: lang === "hi" ? `${res.procedure.name_hi} – ${h.name}` : `${res.procedure.name} at ${h.name}`, hospital_id: h.id, estimated_cost: h.cost };
       if (plans.length) await api(`/api/plans/${plans[0].id}/items`, { body: item });
-      else await api("/api/plans", { body: { title: res.procedure.name, budget: Math.round(h.cost * 1.2), items: [item] } });
+      else await api("/api/plans", { body: { title: pick(lang, res.procedure.name, res.procedure.name_hi), budget: Math.round(h.cost * 1.2), items: [item] } });
       setAdded(h.id);
     } catch { setErr(true); }
   }
@@ -107,8 +106,8 @@ export default function Compare() {
         </details>
       </section>
 
-      {err && <ErrorState onRetry={run} />}
-      {!res && !err && <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="card space-y-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-8 w-1/3" /><Skeleton className="h-16 w-full" /></div>)}</div>}
+      {(err || failed) && <ErrorState onRetry={() => { reload(); if (procs.length) run(); }} />}
+      {!res && !err && !failed && <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="card space-y-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-8 w-1/3" /><Skeleton className="h-16 w-full" /></div>)}</div>}
 
       {res && (
         <div className={`space-y-4 transition-opacity ${busy ? "opacity-70" : ""}`} aria-live="polite">
@@ -132,7 +131,7 @@ export default function Compare() {
                         <h2 className="text-[17px] font-semibold text-ink">{h.name}</h2>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-sub">
                           <span>{t(`c.cat.${h.category}` as TKey)}</span><span aria-hidden>·</span>
-                          <span className="num">{h.distance_km} km</span><span aria-hidden>·</span>
+                          <span className="num">{h.distance_km} {t("c.km")}</span><span aria-hidden>·</span>
                           <SourceChip f={h} /><Rating value={h.rating} />
                         </p>
                       </div>
@@ -150,13 +149,13 @@ export default function Compare() {
                       </div>
                     </div>
                     <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-line" role="img"
-                      aria-label={Object.entries(h.score_parts).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}`).join(", ")}>
+                      aria-label={Object.entries(h.score_parts).map(([k, v]) => `${t(`cmp.w.${k}` as TKey)} ${(v * 100).toFixed(0)}`).join(", ")}>
                       {Object.entries(h.score_parts).map(([k, v], i) => (
                         <div key={k} style={{ width: `${v * 100}%` }} className={PART_COLOR[i] ?? "bg-brand-200"} />
                       ))}
                     </div>
                     <ul className="mt-3 flex-1 space-y-1 text-[14px] text-body">
-                      {h.reasons.map((r) => <li key={r} className="flex gap-2"><Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ok" />{r}</li>)}
+                      {(lang === "hi" && h.reasons_hi ? h.reasons_hi : h.reasons).map((r) => <li key={r} className="flex gap-2"><Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ok" />{r}</li>)}
                     </ul>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button className="btn-ghost" onClick={() => addToPlan(h)} disabled={added === h.id}>
@@ -169,7 +168,7 @@ export default function Compare() {
               })}
             </ol>
           )}
-          <p className="hint">{res.label}</p>
+          <p className="hint">{pick(lang, res.label, res.label_hi)}</p>
         </div>
       )}
     </div>

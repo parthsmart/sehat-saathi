@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Info, Lightbulb, Route, Scale, Wallet } from "lucide-react";
 import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
-import { useCities, useProcedures } from "@/lib/hooks";
+import { useCatalog } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
+import { term } from "@/lib/terms";
 import { ConfidenceTag, ErrorState, Skeleton } from "@/components/ui";
 import { PmjayCard, type Pmjay } from "@/components/PmjayCard";
 import { PriceLabel } from "@/components/PriceLabel";
@@ -22,13 +23,13 @@ type Est = {
   estimate: { low: number; typical: number; high: number };
   total_with_likely_extras: { low: number; high: number };
   confidence: { level: string; training_samples: number };
-  breakdown: { head: string; amount: number; share: number }[];
-  additional_expenses: { item: string; amount: number; likelihood: string }[];
+  breakdown: { head: string; head_hi?: string; amount: number; share: number }[];
+  additional_expenses: { item: string; item_hi?: string; amount: number; likelihood: string }[];
   cghs?: { city: string; code: string; name: string; non_nabh: number; nabh: number; url: string; date: string } | null;
   pmjay: Pmjay | null;
   cost_drivers?: Drivers | null;
   buffer?: Buffer | null;
-  data_source: { label: string; model: string; model_metrics: { median_mape: number; interval_coverage_p10_p90: number } };
+  data_source: { label: string; label_hi?: string; model: string; model_hi?: string; model_metrics: { median_mape: number; interval_coverage_p10_p90: number } };
 };
 
 /** An inline picker that reads as part of the sentence. Native select keeps phone pickers and screen readers. */
@@ -47,8 +48,7 @@ function Pick({ id, label, value, onChange, children }: { id: string; label: str
 
 export default function Estimate() {
   const { t, lang } = useT();
-  const cities = useCities();
-  const procs = useProcedures();
+  const { cities, procs, failed, reload } = useCatalog();
   const [form, setForm] = useState({
     procedure_code: "SX-TKR", city: "Lucknow", hospital_category: "private", room: "general",
     nabh: false, age_band: "41-60", comorbid: false,
@@ -86,14 +86,16 @@ export default function Estimate() {
         <p className="font-[family-name:var(--font-head)] text-[24px] font-medium leading-[1.6] text-ink sm:text-[30px]">
           {t("e.s1")}{" "}
           <Pick id="e-proc" label={t("e.treatment")} value={form.procedure_code} onChange={(v) => set("procedure_code", v)}>
-            {groups.map((cat) => (
-              <optgroup key={cat} label={cat[0].toUpperCase() + cat.slice(1)}>
+            {!procs.length && <option value={form.procedure_code}>{t("e.treatment")}</option>}
+            {procs.length > 0 && groups.map((cat) => (
+              <optgroup key={cat} label={term(lang, cat[0].toUpperCase() + cat.slice(1))}>
                 {procs.filter((p) => p.category === cat).map((p) => <option key={p.code} value={p.code}>{pick(lang, p.name, p.name_hi)}</option>)}
               </optgroup>
             ))}
           </Pick>{" "}
           {t("e.s2")}{" "}
           <Pick id="e-city" label={t("e.city")} value={form.city} onChange={(v) => set("city", v)}>
+            {!cities.length && <option value={form.city}>{form.city}</option>}
             {cities.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
           </Pick>{" "}
           {t("e.s3")}{" "}
@@ -128,8 +130,8 @@ export default function Estimate() {
         </div>
       </header>
 
-      {err && <ErrorState onRetry={run} />}
-      {!res && !err && (
+      {(err || failed) && <ErrorState onRetry={() => { reload(); if (procs.length) run(); }} />}
+      {!res && !err && !failed && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-10 w-1/2" /><Skeleton className="h-16 w-full" /></div>
           <div className="card space-y-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24 w-full" /></div>
@@ -141,7 +143,7 @@ export default function Estimate() {
           {/* Left: the answer. */}
           <div className="min-w-0 space-y-4">
             <PriceLabel
-              head={<span>{res.procedure.specialty}{res.procedure.typical_stay_days > 0 ? ` · ${t("e.stay", { n: res.procedure.typical_stay_days })}` : ""}</span>}
+              head={<span>{term(lang, res.procedure.specialty)}{res.procedure.typical_stay_days > 0 ? ` · ${t("e.stay", { n: res.procedure.typical_stay_days })}` : ""}</span>}
               title={pick(lang, res.procedure.name, res.procedure.name_hi)}
               sub={`${t(`c.cat.${form.hospital_category}` as TKey)} · ${form.city}`}
               typicalLabel={t("e.typicalShort")}
@@ -181,7 +183,7 @@ export default function Estimate() {
                 <ul className="mt-3 space-y-3 text-[14px]">
                   {res.breakdown.map((b) => (
                     <li key={b.head}>
-                      <div className="flex justify-between gap-3"><span className="text-body">{b.head}</span><span className="num font-medium text-ink">{inr(b.amount)}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-body">{pick(lang, b.head, b.head_hi)}</span><span className="num font-medium text-ink">{inr(b.amount)}</span></div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="bar-fill h-full rounded-full bg-brand-500" style={{ width: `${b.share * 100}%` }} /></div>
                     </li>
                   ))}
@@ -193,7 +195,7 @@ export default function Estimate() {
                   <ul className="mt-2 divide-y divide-line text-[14px]">
                     {res.additional_expenses.map((x) => (
                       <li key={x.item} className="flex items-center justify-between gap-3 py-2.5">
-                        <span className="text-body">{x.item}
+                        <span className="text-body">{pick(lang, x.item, x.item_hi)}
                           <span className={`ml-2 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${x.likelihood === "likely" ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
                             {x.likelihood === "likely" || x.likelihood === "possible" ? t(`e.likelihood.${x.likelihood}` as TKey) : x.likelihood}
                           </span>
@@ -211,8 +213,8 @@ export default function Estimate() {
                 <ChevronDown size={18} aria-hidden className="text-sub transition-transform group-open:rotate-180" />
               </summary>
               <div className="space-y-1.5 pt-2 text-[13.5px] text-body">
-                <p>{res.data_source.label}</p>
-                <p>{res.data_source.model}</p>
+                <p>{pick(lang, res.data_source.label, res.data_source.label_hi)}</p>
+                <p>{pick(lang, res.data_source.model, res.data_source.model_hi)}</p>
                 <p>{t("e.metrics", { m: (res.data_source.model_metrics.median_mape * 100).toFixed(1), c: (res.data_source.model_metrics.interval_coverage_p10_p90 * 100).toFixed(0) })}</p>
                 <p className="pt-1"><Link href="/about-estimates" className="font-medium text-brand-700 underline underline-offset-4">{t("e.about")}</Link></p>
               </div>
