@@ -28,7 +28,7 @@ from sklearn.pipeline import FeatureUnion, Pipeline
 from ..config import settings
 from . import triage, triage_data
 
-VERSION = 2
+VERSION = 4
 LOW_CONFIDENCE = 0.30
 _ws = re.compile(r"\s+")
 
@@ -99,6 +99,8 @@ def train() -> TriageModel:
         "model": "TF-IDF (char 2-5 + word 1-2) + logistic regression",
         "test_handwritten_multilingual": _evaluate(pipe, triage_data.test_rows()),
         "test_blind_multilingual": _evaluate(pipe, triage_data.test_rows("triage_blind_test.jsonl")),
+        "test_blind_2": _evaluate(pipe, triage_data.test_rows("triage_blind_test_2.jsonl")),
+        "test_blind_3": _evaluate(pipe, triage_data.test_rows("triage_blind_test_3.jsonl")),
         "test_public_symptom2diagnosis": _evaluate(pipe, triage_data.public_rows("test")),
         "data_sources": ["gretelai/symptom_to_diagnosis (Apache-2.0), mapped to specialties",
                          "Hand-written English, Hindi and Hinglish symptom phrases"],

@@ -37,6 +37,44 @@ CITY_HI = {
     "धनबाद": "Dhanbad", "बिलासपुर": "Bilaspur", "ग्वालियर": "Gwalior", "उज्जैन": "Ujjain", "जोधपुर": "Jodhpur",
     "उदयपुर": "Udaipur", "कोटा": "Kota", "बीकानेर": "Bikaner", "हरिद्वार": "Haridwar", "जम्मू": "Jammu",
     "श्रीनगर": "Srinagar", "मुजफ्फरपुर": "Muzaffarpur", "मुज़फ़्फ़रपुर": "Muzaffarpur", "भागलपुर": "Bhagalpur",
+    "बेलगावी": "Belagavi", "बेलगाम": "Belagavi", "belgaum": "Belagavi", "belgavi": "Belagavi",
+    "दावणगेरे": "Davanagere", "दावनगेरे": "Davanagere", "davangere": "Davanagere",
+    "तिरुनेलवेली": "Tirunelveli", "tinnevelly": "Tirunelveli",
+    "तिरुप्पुर": "Tiruppur", "tirupur": "Tiruppur",
+    "पुदुचेरी": "Puducherry", "pondicherry": "Puducherry", "पांडिचेरी": "Puducherry",
+    "अमरावती": "Amravati", "amraoti": "Amravati",
+    "भिलाई": "Bhilai",
+    "भावनगर": "Bhavnagar",
+    "जामनगर": "Jamnagar",
+    "बोकारो": "Bokaro",
+    "नांदेड़": "Nanded", "नांदेड": "Nanded",
+    "नेल्लोर": "Nellore",
+    "कलबुर्गी": "Kalaburagi", "gulbarga": "Kalaburagi", "गुलबर्गा": "Kalaburagi",
+    "ईरोड": "Erode",
+    "आसनसोल": "Asansol",
+    "सहारनपुर": "Saharanpur",
+    "वेल्लोर": "Vellore",
+    "मालेगांव": "Malegaon", "मालेगाँव": "Malegaon",
+    "जलगांव": "Jalgaon", "जलगाँव": "Jalgaon",
+    "कुरनूल": "Kurnool", "कर्नूल": "Kurnool",
+    "पटियाला": "Patiala",
+    "अकोला": "Akola",
+    "कोरबा": "Korba",
+    "तूतीकोरिन": "Thoothukudi", "tuticorin": "Thoothukudi", "थूथुकुडी": "Thoothukudi",
+    "बल्लारी": "Ballari", "bellary": "Ballari", "बेल्लारी": "Ballari",
+    "अगरतला": "Agartala",
+    "काकीनाडा": "Kakinada", "cocanada": "Kakinada",
+    "लातूर": "Latur",
+    "राजमहेंद्रवरम": "Rajamahendravaram", "rajahmundry": "Rajamahendravaram", "राजमुंदरी": "Rajamahendravaram",
+    "धुले": "Dhule", "dhulia": "Dhule",
+    "रोहतक": "Rohtak",
+    "अहिल्यानगर": "Ahilyanagar", "ahmednagar": "Ahilyanagar", "ahmadnagar": "Ahilyanagar", "अहमदनगर": "Ahilyanagar",
+    "कोल्लम": "Kollam", "quilon": "Kollam",
+    "भीलवाड़ा": "Bhilwara", "भीलवाडा": "Bhilwara",
+    "ब्रह्मपुर": "Brahmapur", "berhampur": "Brahmapur",
+    "मुजफ्फरनगर": "Muzaffarnagar", "मुज़फ़्फ़रनगर": "Muzaffarnagar",
+    "कडपा": "Kadapa", "cuddapah": "Kadapa",
+    "मथुरा": "Mathura",
     # common English / older spellings
     "lucknow": "Lucknow", "banaras": "Varanasi", "benaras": "Varanasi", "allahabad": "Prayagraj", "baroda": "Vadodara",
     "mysore": "Mysuru", "hubli": "Hubballi", "mangalore": "Mangaluru", "vizag": "Visakhapatnam", "trichy": "Tiruchirappalli",
@@ -78,6 +116,21 @@ PROC_KEYWORDS: list[tuple[str, str]] = [
     ("dialysis", "PR-DIAL"), ("डायलिसिस", "PR-DIAL"),
     ("chemo", "PR-CHEMO"), ("कीमो", "PR-CHEMO"),
     ("endoscopy", "PR-ENDO"), ("एंडोस्कोपी", "PR-ENDO"),
+    ("pcnl", "SX-PCNL"), ("सी सेक्शन", "SX-CSEC"), ("सी-सेक्शन", "SX-CSEC"),
+    ("complete blood count", "DX-CBC"), ("full blood count", "DX-CBC"),
+    ("liver panel", "DX-LFT"), ("hepatic function panel", "DX-LFT"),
+    ("glycosylated haemoglobin", "DX-HBA1C"), ("glycosylated hemoglobin", "DX-HBA1C"),
+    ("glycated haemoglobin", "DX-HBA1C"), ("ए1सी", "DX-HBA1C"),
+    ("इको जांच", "DX-ECHO"), ("इकोकार्डियोग्राफी", "DX-ECHO"),
+    ("usg", "DX-USG"), ("सोनोग्राफी", "DX-USG"), ("यूएसजी", "DX-USG"),
+    ("appendectomy", "SX-APPX"), ("appendicectomy", "SX-APPX"),
+    ("ecg", "DX-ECG"), ("ekg", "DX-ECG"), ("ईसीजी", "DX-ECG"),
+    ("treadmill test", "DX-TMT"), ("tmt", "DX-TMT"), ("ट्रेडमिल", "DX-TMT"),
+    ("lft", "DX-LFT"), ("liver function test", "DX-LFT"), ("एलएफटी", "DX-LFT"),
+    ("kft", "DX-KFT"), ("kidney function test", "DX-KFT"), ("केएफटी", "DX-KFT"),
+    ("lipid profile", "DX-LIPID"), ("लिपिड प्रोफाइल", "DX-LIPID"),
+    ("hba1c", "DX-HBA1C"), ("glycated hemoglobin", "DX-HBA1C"), ("एचबीए1सी", "DX-HBA1C"),
+    ("x ray", "DX-XRAY"), ("एक्स रे", "DX-XRAY"), ("सीबीसी", "DX-CBC"),
     ("mri", "DX-MRI"), ("एमआरआई", "DX-MRI"), ("ct scan", "DX-CT"), ("सीटी", "DX-CT"),
     ("ultrasound", "DX-USG"), ("sonography", "DX-USG"), ("अल्ट्रासाउंड", "DX-USG"),
     ("echo", "DX-ECHO"), ("echocardiogra", "DX-ECHO"), ("x-ray", "DX-XRAY"), ("xray", "DX-XRAY"), ("एक्स-रे", "DX-XRAY"),
@@ -86,10 +139,10 @@ PROC_KEYWORDS: list[tuple[str, str]] = [
 
 BUDGET_RE = re.compile(
     r"(?:₹|rs\.?|inr|rupees?)?\s*(\d[\d,]*(?:\.\d+)?)\s*"
-    r"(k\b|thousand|हजार|हज़ार|hazar|hazaar|hajar|lakh|lac|लाख)?",
+    r"(k\b|thousand|हजार|हज़ार|hazar|hazaar|hajar|lakhs?|lacs?|लाख|l\b)?",
     re.IGNORECASE,
 )
-BUDGET_HINT = re.compile(r"budget|बजट|₹|rs\.?|rupee|रुपये|रुपए|हजार|हज़ार|lakh|लाख|\d\s*k\b|hazar|under|within|below|"
+BUDGET_HINT = re.compile(r"budget|बजट|₹|\brs\b|\binr\b|thousand|hazaar|hajar|lacs?\b|\d\s*l\b|rupee|रुपये|रुपए|हजार|हज़ार|lakh|लाख|\d\s*k\b|hazar|under|within|below|"
                          r"upto|up to|tak\b|spend|afford|kharch|तक|खर्च", re.IGNORECASE)
 
 SCHEMA = {
@@ -204,14 +257,22 @@ def _rules(text: str, lang: str) -> dict:
 
     budget = None
     if BUDGET_HINT.search(text):
-        for m in BUDGET_RE.finditer(text):
+        numbers = "एक दो तीन चार पांच छह सात आठ नौ दस".split()
+        def amount(match):
+            value = numbers.index(match[2]) + 1
+            return str(value + 0.5 if match[1] else value)
+
+        money = re.sub(r"(?<!\S)(साढ़े\s+)?(" + "|".join(numbers) + r")(?=\s*(?:हजार|हज़ार|लाख))", amount, text)
+        for m in BUDGET_RE.finditer(money):
             num = float(m.group(1).replace(",", ""))
             unit = (m.group(2) or "").lower()
             if unit in ("k", "thousand", "हजार", "हज़ार", "hazar", "hazaar", "hajar"):
                 num *= 1000
-            elif unit in ("lakh", "lac", "लाख"):
+            elif unit in ("l", "lakh", "lakhs", "lac", "lacs", "लाख"):
                 num *= 100000
-            if num >= 500:  # ignore stray small numbers like ages or "3 months"
+            currency = (re.match(r"\s*(?:₹|rs\.?|inr|rupees?)", m[0], re.I)
+                        or re.match(r"\s*(?:rs\b|inr\b|rupees?\b|रुपये|रुपए)", money[m.end():], re.I))
+            if num >= 500 or (num > 0 and currency):
                 budget = int(num)
                 break
 

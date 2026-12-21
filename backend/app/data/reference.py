@@ -73,6 +73,50 @@ CITIES = [
     ("Srinagar", "Jammu & Kashmir", 2, 34.0837, 74.7973),
     ("Muzaffarpur", "Bihar", 3, 26.1209, 85.3647),
     ("Bhagalpur", "Bihar", 3, 25.2425, 86.9842),
+    # Checked 2026-12-21. HRA Y (Belgaum) and Z (unlisted) per
+    # https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4
+    # https://wiki.openstreetmap.org/wiki/Belgaum
+    ("Belagavi", "Karnataka", 2, 15.85727, 74.50693),
+    # https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en
+    ("Davanagere", "Karnataka", 3, 14.46667, 75.98333),
+    # HRA Y=2, Z=3 per https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf pp. 4–5
+    # GeoNames CC BY 4.0, https://download.geonames.org/export/dump/cities15000.zip, 2026-12-21
+    ("Tirunelveli", "Tamil Nadu", 3, 8.72742, 77.6838),  # https://www.geonames.org/1254361/
+    ("Tiruppur", "Tamil Nadu", 2, 11.11541, 77.35456),  # https://www.geonames.org/1254348/
+    ("Puducherry", "Puducherry", 2, 11.93381, 79.82979),  # https://www.geonames.org/1259425/
+    ("Amravati", "Maharashtra", 2, 20.93333, 77.75),  # https://www.geonames.org/1278718/
+    ("Bhilai", "Chhattisgarh", 2, 21.20919, 81.4285),  # https://www.geonames.org/1275971/
+    ("Bhavnagar", "Gujarat", 2, 21.76287, 72.15331),  # https://www.geonames.org/1276032/
+    ("Jamnagar", "Gujarat", 2, 22.47292, 70.06673),  # https://www.geonames.org/1269317/
+    ("Bokaro", "Jharkhand", 2, 23.66934, 86.15161),  # https://www.geonames.org/1275362/
+    ("Nanded", "Maharashtra", 2, 19.16023, 77.31497),  # https://www.geonames.org/1261977/
+    ("Nellore", "Andhra Pradesh", 2, 14.44992, 79.98697),  # https://www.geonames.org/1261529/
+    ("Kalaburagi", "Karnataka", 2, 17.33583, 76.83757),  # https://www.geonames.org/1270752/
+    ("Erode", "Tamil Nadu", 2, 11.3428, 77.72741),  # https://www.geonames.org/1272013/
+    ("Asansol", "West Bengal", 2, 23.68333, 86.98333),  # https://www.geonames.org/1278314/
+    ("Saharanpur", "Uttar Pradesh", 2, 29.9679, 77.54522),  # https://www.geonames.org/1257806/
+    ("Vellore", "Tamil Nadu", 3, 12.9184, 79.13255),  # https://www.geonames.org/1253286/
+    ("Malegaon", "Maharashtra", 2, 20.54966, 74.53462),  # https://www.geonames.org/1264115/
+    ("Jalgaon", "Maharashtra", 3, 21.00292, 75.56602),  # https://www.geonames.org/1269407/
+    ("Kurnool", "Andhra Pradesh", 3, 15.82887, 78.03602),  # https://www.geonames.org/1265491/
+    ("Patiala", "Punjab", 3, 30.33625, 76.3922),  # https://www.geonames.org/1260107/
+    ("Akola", "Maharashtra", 3, 20.70957, 76.9981),  # https://www.geonames.org/1279105/
+    ("Korba", "Chhattisgarh", 3, 22.3458, 82.69633),  # https://www.geonames.org/1266122/
+    ("Thoothukudi", "Tamil Nadu", 3, 8.76735, 78.13425),  # https://www.geonames.org/8629640/
+    ("Ballari", "Karnataka", 3, 15.14205, 76.92398),  # https://www.geonames.org/1276509/
+    ("Agartala", "Tripura", 3, 23.83605, 91.27939),  # https://www.geonames.org/1279290/
+    ("Kakinada", "Andhra Pradesh", 3, 16.96036, 82.23809),  # https://www.geonames.org/1268561/
+    ("Latur", "Maharashtra", 3, 18.39721, 76.56784),  # https://www.geonames.org/1265014/
+    ("Rajamahendravaram", "Andhra Pradesh", 3, 17.00517, 81.77784),  # https://www.geonames.org/1258932/
+    ("Dhule", "Maharashtra", 3, 20.9013, 74.77737),  # https://www.geonames.org/1272691/
+    ("Rohtak", "Haryana", 3, 28.89447, 76.58917),  # https://www.geonames.org/1258076/
+    ("Ahilyanagar", "Maharashtra", 3, 19.09457, 74.73843),  # https://www.geonames.org/1279228/
+    ("Kollam", "Kerala", 2, 8.88113, 76.58469),  # https://www.geonames.org/1259091/
+    ("Bhilwara", "Rajasthan", 3, 25.34707, 74.64081),  # https://www.geonames.org/1275960/
+    ("Brahmapur", "Odisha", 3, 19.31151, 84.7929),  # https://www.geonames.org/1275198/
+    ("Muzaffarnagar", "Uttar Pradesh", 3, 29.47091, 77.70332),  # https://www.geonames.org/1262332/
+    ("Kadapa", "Andhra Pradesh", 3, 14.47995, 78.82346),  # https://www.geonames.org/1273800/
+    ("Mathura", "Uttar Pradesh", 3, 27.5035, 77.67215),  # https://www.geonames.org/1263364/
 ]
 
 SPECIALTIES = [

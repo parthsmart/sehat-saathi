@@ -60,3 +60,14 @@ def test_seed_uses_real_facilities_without_invented_ratings(tmp_path, monkeypatc
         sample = db.query(Hospital).filter_by(city_id=agra.id).all()
         assert sample and all(h.source == "synthetic" and h.name.endswith("(sample)") for h in sample)
         assert db.get(Procedure, "SX-TKR").pmjay["rates"]["3"] == 36400
+
+
+def test_karnataka_snapshot_and_aliases():
+    from app.services.nlu import _rules
+
+    snapshot = json.loads(seed_mod.OSM_FILE.read_text(encoding="utf-8"))
+    for city, aliases in [("Belagavi", ["बेलगावी", "Belgaum"]), ("Davanagere", ["दावणगेरे", "Davangere"])]:
+        assert seed_mod._pick(snapshot["cities"][city])
+        assert snapshot["city_dates"][city]
+        for alias in aliases:
+            assert _rules(f"CBC {alias}", "en")["city"] == city

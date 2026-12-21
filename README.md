@@ -8,21 +8,28 @@ A family in Gorakhpur is told their father needs cataract surgery. They don't kn
 - **Know the real cost before you go:** an ML estimate with a range and confidence, the whole journey (tests, medicines, follow-ups, travel and stay), and a hospital comparison ranked by your priorities.
 - **Don't get surprised by the bill:** scan a quotation to see what is included, what will cost extra and which warning signs to watch for, plus the questions to ask before paying an advance.
 
-> **What is real and what is not.** Hospitals, clinics and labs are **real places from OpenStreetMap**: their names, locations and, where mapped, phone, beds and 24×7 emergency. Government **PM-JAY package rates are official** (HBP 2022). A hospital's own package prices, doctor profiles and waiting times are not published anywhere, so the app shows **model estimates and sample profiles, labelled as such**, and invents no star ratings for real hospitals. The assistant gives guidance, never a diagnosis.
+> **What is real and what is not.** Hospitals, clinics and labs are **real places from OpenStreetMap**: their names, locations and, where mapped, phone, beds and 24×7 emergency. Government **PM-JAY package rates are official** (HBP 2022). Hospital-specific prices, most doctor details and waiting times are unavailable in our data, so the app shows **model estimates and sample profiles, labelled as such**, and invents no star ratings for real hospitals. The assistant gives guidance, never a diagnosis.
 
 ## Data sources
 
 | Data | Source | Real? |
 |---|---|---|
-| Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
+| Hospitals, clinics, diagnostic labs (name, location, phone, beds, emergency) | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass and the [HOT India extract](https://data.humdata.org/dataset/hotosm_ind_health_facilities) dated 2026-10-09 for 32 cities, snapshot in `backend/app/data/osm_facilities.json` (refresh: `python -m scripts.fetch_osm`) | Yes. © OpenStreetMap contributors, ODbL |
+| PM-JAY empanelment | [Kerala SHA public hospitals](https://sha.kerala.gov.in/?page_id=479&lang=en), accessed 2026-12-21, raw page in `backend/app/data/kerala-2026-12-21.html.txt` | 2 verified within 114 m using the [Kerala institution register](https://health.kerala.gov.in/assets/backend/uploads/Galleryitem/1774070640719916785.pdf). 25 unmatched. Existing acceptance filters are estimates only. |
+| CGHS | [CGHS circular, 3 October 2025, Annexure I B and C](https://cdnbbsr.s3waas.gov.in/s35679fb79d04e9ed91e292858c54df4e8/uploads/2026/05/202605131840017647.pdf#page=161) | 936 references covering nine investigations and procedures in 104 cities, semi-private entitlement, not cash quotes |
 | Government PM-JAY package rates by city tier, with implant allowances | Ayushman Bharat PM-JAY Health Benefit Package 2022 master list ([State Health Agency copy](https://www.sachis.in/assets/HBP-2022.pdf)), in `backend/app/data/reference.py` | Yes, 15 procedures |
-| City coordinates and tiers | Public | Yes |
+| Faculty directory | [SGPGIMS Cardiology](https://www.sgpgims.org.in/Departments/Cardiology/Cardiology_index.html), checked 2026-12-21 | Eight listings including seven from the [JIPMER 2025–26 faculty list](https://jipmer.edu.in/sites/default/files/JIPMER-Annual-Report-2025-2026-English.pdf#page=79), separate from samples. No inferred fee or schedule. Generated records use anonymous sample labels, including when an older database contains generated names. |
+| Triage v4 | 117 additional training phrases across 18 specialties and a new 42-row holdout | Synthetic language examples, no clinical validation |
+| Request parsing and assistant | 50 more requests across 36 added cities and 12 more bilingual evaluation inputs | Offline examples. Topic accuracy including correct abstentions rose from 101/112 to 102/112 (Hindi 53/56, Hinglish 49/56). |
+| Cost model v6 | 344,656 simulated bills, compared with PM-JAY and CGHS tariffs | Estimates only. Official tariffs are external comparisons. |
+| 36 additional city centres | [GeoNames](https://download.geonames.org/export/dump/cities15000.zip), CC BY 4.0, accessed 2026-12-21. Individual links and HRA tiers in `reference.py` | Approximate centres. Bhubaneswar and Cuttack share 17 OSM IDs in their 15 km searches. |
+| City coordinates and tiers | Belagavi and Davanagere use [HRA categories](https://www.ugc.gov.in/pdfnews/3274906_HRA-circular.pdf#page=4), [OSM Wiki](https://wiki.openstreetmap.org/wiki/Belgaum) and [Davanagere Smart City](https://dvg.karnatakasmartcity.in/about-davanagere/?lang=en), checked 2026-12-21 | City centres are approximate |
 | "Near me" results outside our cities | Live OpenStreetMap lookup around the user's location (`/api/facilities/live`), cached for a day | Yes, but no prices or doctors |
-| Generic medicine prices (22 of 26 common medicines) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. Brand prices and the other 4 generics are labelled "estimate" |
-| Hospital package prices, doctor names, fees and OPD days, waiting times | Not published; modelled on PM-JAY / CGHS ranges | No: labelled "estimate" or "sample" in the app |
+| Generic medicine prices (181 of 185 medicines and strengths) | Official Jan Aushadhi MRP list ([janaushadhi.gov.in](https://janaushadhi.gov.in/product-portfolio/product-mrp-list)), with drug code and pack size, in `backend/app/data/medicines.py` | Yes. The 159 additions have no sourced brand price, so the app shows no brand price or saving for them. The other 26 brand prices and 4 generics are labelled "estimate" |
+| Hospital package prices, sample doctors, fees, OPD days and waiting times | Generated for demonstration | Estimates and samples |
 | Bills the cost model trains on | Simulated from the above | No |
 
-A government facility is assumed to accept PM-JAY; private empanelment is not public in bulk, so the app tells users to check on the official portal. Where OpenStreetMap has fewer than 6 hospitals in a city, the app adds facilities named "(sample)".
+The legacy PM-JAY filter assumes government hospitals accept PM-JAY. Verify participation on the official portal before relying on it. Where OpenStreetMap has fewer than 6 hospitals in a city, the app adds facilities named "(sample)".
 
 ---
 
@@ -45,22 +52,25 @@ A government facility is assumed to accept PM-JAY; private empanelment is not pu
 ## How the AI works, and why you can trust it
 
 **1. Our own ML model sets the prices, not a chatbot.**
-Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) learn from about 230,000 simulated bills across 6,428 real facilities in 66 cities.
-- **No leakage:** bills are split by hospital (70% train, 10% calibration, 20% test). Test hospitals are never seen in training.
+Three `HistGradientBoostingRegressor` quantile models (P10, P50 and P90) learn from 344,656 simulated bills across 9,638 distinct OSM facilities in 104 cities.
+- **Holdout split** uses OSM IDs (70% train, 10% calibration, 20% test). Shared IDs in overlapping city searches stay together. Only training records fit the encoder.
 - **Honest ranges:** the P10–P90 band is calibrated with conformalised quantile regression on the calibration hospitals, aiming for 80% of bills from unseen hospitals to land inside the range we show.
-- **Outside check:** the model's estimates are compared with the official PM-JAY package rates. Government estimates come out below the package and private ones above it, which is what you'd expect.
+- **Outside check:** estimated prices are compared with 30 PM-JAY package and tier combinations and 36 CGHS procedure, tier and accreditation combinations. These tariffs are not patient bills.
 
-Results on 1,286 unseen hospitals:
+Results on simulated bills from 1,928 held-out facilities. These figures do not measure performance on patient invoices. The earlier 68-city run used a different test sample and grouped by database row. Coverage is 1.5 percentage points below the 80% target. The range is an estimate, not a guaranteed spending limit.
 
 | Metric | Sehat Saathi model | Simple baseline (one price per treatment) |
 |---|---|---|
-| Median error | **11.2%** | 18.3% |
-| Mean absolute error | **₹5,101** | ₹11,953 |
-| Bills inside the P10–P90 range | **79.5%** (target 80%) | – |
-| Government estimate ÷ PM-JAY package (median) | 0.55× | – |
-| Private estimate ÷ PM-JAY package (median) | 2.52× | – |
+| Mean absolute percentage error | **13.6%** | 60.0% |
+| Median absolute percentage error | **11.3%** | 18.8% |
+| Mean absolute error | **₹4,973** | ₹11,986 |
+| Bills inside the P10–P90 range | **78.5%** (target 80%) | – |
+| Government estimate ÷ PM-JAY package (median) | 0.56× | – |
+| Private estimate ÷ PM-JAY package (median) | 2.51× | – |
+| Government estimate ÷ CGHS tariff (median) | 0.39× | – |
+| Private estimate ÷ CGHS tariff (median) | 1.78× | – |
 
-Permutation importance shows what drives the cost: the treatment first, then hospital type, then city tier and age. The admin page shows these numbers live.
+Permutation importance shows what drives the cost: the treatment first, then hospital type, reference rate, city tier and age. The admin page shows these numbers live.
 
 **2. A trained symptom model picks the specialist, in English, Hindi and Hinglish.**
 `backend/app/ml/triage_model.py` is a TF-IDF (character + word n-grams) logistic-regression classifier over 18 specialties. It learns from:
@@ -72,11 +82,15 @@ It runs offline and powers the assistant when no AI key is set. When the languag
 
 | Test set (never trained on) | Right first pick | In top 3 | Keyword-matching baseline |
 |---|---|---|---|
-| Blind set: 90 EN/HI/Hinglish sentences written after the model was frozen | **85.6%** | 93.3% | 41.1% |
-| Hand-written set: 180 EN/HI/Hinglish sentences | **90.6%** | 97.2% | 51.7% |
+| Blind set: 90 EN/HI/Hinglish sentences written after the model was frozen | **87.8%** | 93.3% | 41.1% |
+| New 54-row multilingual holdout, written before the 57 additional examples | **96.3%** | 100% | 72.2% |
+| Third set, 42 prompts written before v4 training | **88.1%** | 92.9% | 54.8% |
+| Hand-written set: 180 EN/HI/Hinglish sentences | **90.0%** | 97.2% | 51.7% |
 | Public dataset test split (212) | **96.2%** | 100% | 36.3% |
 
-Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 labelled EN/HI/Hinglish requests across all 66 city names and spellings, in `tests/test_nlu.py`.
+V4 uses 3,155 training examples. The original 90-row score rose from 85.6%, the third set from 83.3%, and the development set fell from 91.1%. We checked aggregate holdout scores during model selection, so these are regression checks, not independent clinical validation.
+
+Request understanding (treatment, city, budget from a sentence like "papa ka ghutna operation jaipur me, 2 lakh") is checked the same way: 65 original labelled requests (65 correct) and 50 new EN/HI/Hinglish requests (31 → 49 correct on all three fields), plus 50 city expansion cases (43 → 50 correct), in `tests/test_nlu.py`.
 
 The model never decides an emergency: red-flag rules run first, and a test requires them to catch all 17 red-flag cases. `pytest` fails the build if blind-set accuracy drops below 75% (top 1) or 85% (top 3).
 
@@ -106,7 +120,7 @@ python -m venv .venv
 copy .env.example .env
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
-The first start builds the database from the OpenStreetMap snapshot (66 cities, 6,428 real facilities) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
+The first start builds the database from the OpenStreetMap snapshot (104 cities, 9,655 selected OSM records (9,638 distinct OSM IDs)) and the official PM-JAY rates, adds sample doctor profiles and estimated prices, and trains the cost model, in about 30–60 seconds. API docs are at http://localhost:8000/docs.
 
 **AI keys (optional, all free):** add any of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY` to `backend/.env`. See `.env.example` for signup links. Without keys, the app uses its rule engines.
 

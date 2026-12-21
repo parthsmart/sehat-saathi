@@ -1,0 +1,30 @@
+[
+  {
+    "osm": "way/344215885",
+    "name": "Women And Children Hospital",
+    "address": "W&C Hospital, Thycaud, Thiruvananthapuram PIN 695014",
+    "district": "Thiruvananthapuram",
+    "city": "Thiruvananthapuram",
+    "lat": 8.4875587,
+    "lng": 76.9568554,
+    "nin": "6687364320",
+    "coordinate_source": "https://health.kerala.gov.in/assets/backend/uploads/Galleryitem/1774070640719916785.pdf#page=16",
+    "pmjay_empanelled": true,
+    "pmjay_source": "https://sha.kerala.gov.in/?page_id=479&lang=en",
+    "pmjay_as_of": "2026-12-21"
+  },
+  {
+    "osm": "way/1130639769",
+    "name": "General Hospital Thiruvananthapuram",
+    "address": "Red Cross Road, Near, Palayam – Airport Rd, Vanchiyoor, Thiruvananthapuram, Kerala 695035",
+    "district": "Thiruvananthapuram",
+    "city": "Thiruvananthapuram",
+    "lat": 8.4998918,
+    "lng": 76.9433242,
+    "nin": "1115288514",
+    "coordinate_source": "https://health.kerala.gov.in/assets/backend/uploads/Galleryitem/1774070640719916785.pdf#page=13",
+    "pmjay_empanelled": true,
+    "pmjay_source": "https://sha.kerala.gov.in/?page_id=479&lang=en",
+    "pmjay_as_of": "2026-12-21"
+  }
+]

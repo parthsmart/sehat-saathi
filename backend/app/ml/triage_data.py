@@ -231,6 +231,136 @@ def public_rows(split: str) -> list[dict]:
     return rows
 
 
+# Additional authored examples for lower-recall specialties on the development set.
+EXTRA = {
+    "ENT": {
+        "en": ["loss of hearing on the left", "persistent hoarse voice", "earwax blocking hearing", "sinus congestion"],
+        "hi": ["सुनाई कम देता है", "आवाज बैठी हुई है", "कान से पानी निकलता है", "गले के टॉन्सिल सूजे हैं"],
+        "hinglish": ["sunai kam deta hai", "gala baith gaya", "kaan beh raha hai", "naak ki haddi tedhi"],
+    },
+    "Endocrinology": {
+        "en": ["underactive thyroid gland", "diabetes control review", "raised HbA1c"],
+        "hi": ["थायराइड हार्मोन कम है", "मधुमेह नियंत्रण में नहीं", "इंसुलिन की जांच"],
+        "hinglish": ["sugar control nahi ho rahi", "thyroid gland ki dikkat", "diabetes ka followup"],
+    },
+    "General Surgery": {
+        "en": ["groin hernia repair", "anal fissure problem", "gallstone operation"],
+        "hi": ["पित्त की थैली का ऑपरेशन", "बवासीर के मस्से", "नाभि का हर्निया"],
+        "hinglish": ["bawaseer ke masse", "nabhi ka hernia", "gall bladder operation"],
+    },
+    "Neurology": {
+        "en": ["recurring seizures", "migraine with aura", "involuntary shaking of limbs"],
+        "hi": ["मिर्गी के दौरे आते हैं", "हाथ पैर कांपते हैं", "नसों में झनझनाहट"],
+        "hinglish": ["mirgi ka daura", "haath pair kaanpte hain", "baar baar migraine"],
+    },
+    "Obstetrics & Gynecology": {
+        "en": ["irregular menstrual cycle", "antenatal visit", "painful menstruation"],
+        "hi": ["गर्भावस्था की जांच", "अनियमित मासिक धर्म", "सफेद पानी की समस्या"],
+        "hinglish": ["mahina time par nahi aata", "pregnancy checkup", "periods irregular hain"],
+    },
+    "Ophthalmology": {
+        "en": ["eyesight getting weaker", "cataract review", "double vision"],
+        "hi": ["दृष्टि कमजोर हो रही है", "आंख से पानी बहता है", "मोतियाबिंद की जाँच"],
+        "hinglish": ["nazar kamzor ho gayi", "aankh se paani nikalta", "chashme ka number badha"],
+    },
+}
+
+
+# Short descriptions of common referral reasons, authored for training.
+MORE_EXAMPLES = {
+    "Ophthalmology": {
+        "en": ["foggy vision with cataracts", "persistent eye strain"],
+        "hi": ["पलक में सूजन है", "धूप में आंखें चुभती हैं"],
+        "hinglish": ["aankh me dhund dikhti", "nazar ka test chahiye"],
+    },
+    "Pediatrics": {
+        "en": ["routine toddler checkup", "infant growth review"],
+        "hi": ["शिशु के विकास की जांच", "बच्ची का टीका लगवाना है"],
+        "hinglish": ["baby ka teeka lagana hai", "bachhe ki growth kam hai"],
+    },
+    "Cardiology": {
+        "en": ["irregular pulse at rest", "review after cardiac bypass"],
+        "hi": ["दिल की धड़कन अनियमित है", "हृदय वाल्व की समस्या"],
+        "hinglish": ["dil ki dhadkan ruk ruk ke", "heart valve checkup"],
+    },
+    "Dermatology": {
+        "en": ["patches of scaly skin", "persistent acne on cheeks"],
+        "hi": ["त्वचा सूख कर फटती है", "चेहरे पर फुंसियां हैं"],
+        "hinglish": ["skin me daag aur khujli", "cheeks par pimples"],
+    },
+    "Pulmonology": {
+        "en": ["chronic bronchitis review", "wheezing with exertion"],
+        "hi": ["दमे की पुरानी शिकायत है", "फेफड़ों में संक्रमण"],
+        "hinglish": ["saans me seeti ki sound", "purana dama hai"],
+    },
+    "General Medicine": {
+        "en": ["fever with aching muscles", "ongoing fatigue and chills"],
+        "hi": ["बुखार के साथ अकड़न है", "थकावट और बदन दर्द है"],
+        "hinglish": ["halka bukhar aur susti", "viral fever hua hai"],
+    },
+    "Dentistry": {
+        "en": ["broken dental filling", "pain when chewing on a molar"],
+        "hi": ["दांत में छेद है", "मसूड़ों की सफाई करवानी है"],
+        "hinglish": ["daant ki filling nikal gayi", "daadh me keeda hai"],
+    },
+    "Urology": {
+        "en": ["enlarged prostate symptoms", "repeated urinary infections"],
+        "hi": ["मूत्र में जलन है", "प्रोस्टेट का इलाज करवाना है"],
+        "hinglish": ["urine pass karne me jalan", "prostate ki jaanch"],
+    },
+    "Nephrology": {
+        "en": ["review of impaired kidney function", "renal failure care"],
+        "hi": ["किडनी की कार्यक्षमता घटी है", "डायलिसिस की जरूरत बताई है"],
+        "hinglish": ["creatinine badha hua mila", "kidney failure ka treatment"],
+    },
+    "Oncology": {
+        "en": ["follow up after tumour radiation", "cancer treatment planning"],
+        "hi": ["कैंसर की दवा पर सलाह", "कीमो के बाद की जांच"],
+        "hinglish": ["cancer ka follow up", "chemotherapy centre bataye"],
+    },
+    "Gastroenterology": {
+        "en": ["acid reflux after meals", "frequent indigestion and belching"],
+        "hi": ["पेट की जलन और अपच", "बार बार खट्टी डकारें"],
+        "hinglish": ["pet me acidity rehti", "gas aur badhazmi ki problem"],
+    },
+    "Orthopedics": {
+        "en": ["ankle sprain after running", "stiffness in knee joint"],
+        "hi": ["टखने में मोच आ गई", "घुटने का जोड़ अकड़ता है"],
+        "hinglish": ["kandhe ka joint dukhta", "haddi toot gayi hai"],
+    },
+    "ENT": {
+        "en": ["muffled sounds in both ears", "drainage from the ear", "repeated tonsil infections"],
+        "hi": ["कान का पर्दा फट गया", "नाक से सांस लेने में रुकावट", "सुनने में परेशानी है"],
+        "hinglish": ["kaan me mail jama hai", "tonsil ki takleef", "awaaz baith jaati hai"],
+    },
+    "General Surgery": {
+        "en": ["painful anal abscess", "surgical consult for gall bladder stones", "inguinal swelling from hernia"],
+        "hi": ["भगंदर की तकलीफ", "अपेंडिक्स की सर्जरी", "पेट का हर्निया दिखाना है"],
+        "hinglish": ["piles ka operation", "appendix nikalwana hai", "bhagandar ka ilaj"],
+    },
+    "Neurology": {
+        "en": ["epilepsy medication review", "tremors in my hands", "nerve conduction problems"],
+        "hi": ["दौरे पड़ने की पुरानी बीमारी है", "नस की कमजोरी", "कंपकंपी और हाथों में कंपन"],
+        "hinglish": ["hath me tremor", "epilepsy ka checkup", "daure padte rehte hain"],
+    },
+    "Endocrinology": {
+        "en": ["high blood sugar on repeat tests", "thyroid hormone imbalance"],
+        "hi": ["डायबिटीज का फॉलोअप", "थायराइड का स्तर बिगड़ा है"],
+        "hinglish": ["blood glucose bahut badha", "thyroid test gadbad hai"],
+    },
+    "Psychiatry": {
+        "en": ["repeated anxious thoughts", "depressed mood with insomnia"],
+        "hi": ["कई हफ्तों से उदासी और बेचैनी महसूस कर रहा हूँ", "घबराहट से सो नहीं पाता"],
+        "hinglish": ["depression ke liye madad", "ghabrahat aur darr lagta hai"],
+    },
+    "Obstetrics & Gynecology": {
+        "en": ["prenatal consultation", "missed menstrual periods"],
+        "hi": ["गर्भवती महिला की नियमित देखभाल", "माहवारी रुक गई है"],
+        "hinglish": ["mahavari me takleef", "garbhavastha ki dekhbhal"],
+    },
+}
+
+
 def seed_rows(frames_per_phrase: int = 4, seed: int = 11) -> list[dict]:
     rng = random.Random(seed)
     rows = []
@@ -243,7 +373,9 @@ def seed_rows(frames_per_phrase: int = 4, seed: int = 11) -> list[dict]:
 
 
 def training_rows() -> list[dict]:
-    return public_rows("train") + seed_rows() + vocab_rows()
+    additions = [dict(text=text, specialty=spec, lang=lang, source="extra_v4" if examples is MORE_EXAMPLES else "handwritten")
+                 for examples in (EXTRA, MORE_EXAMPLES) for spec, groups in examples.items() for lang, texts in groups.items() for text in texts]
+    return public_rows("train") + seed_rows() + vocab_rows() + additions
 
 
 def test_rows(name: str = "triage_test.jsonl") -> list[dict]:

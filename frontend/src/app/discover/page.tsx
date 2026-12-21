@@ -7,6 +7,7 @@ import { api, Facility, inr } from "@/lib/api";
 import { useCities, useGeo, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { EmptyState, ErrorState, Range, Sheet, Skeleton } from "@/components/ui";
+import faculty from "./faculty.json";
 import { DoctorList, todayKey, WEEK, type DoctorHit } from "@/components/DoctorList";
 import { osmUrl, Rating, SourceChip, type Sourced } from "@/components/SourceChip";
 
@@ -275,6 +276,22 @@ export default function Discover() {
           {err && <ErrorState onRetry={mode === "doc" ? loadDocs : load} />}
           {mode === "doc" ? (
             <>
+              {faculty.some(d => d.city === city && (!f.specialty || f.specialty === d.specialty)) && (
+                <section className="card p-4">
+                  <h3 className="font-semibold">{lang === "hi" ? "आधिकारिक संकाय सूची" : "Official faculty listings"}</h3>
+                  <ul className="divide-y divide-line">
+                    {faculty.filter(d => d.city === city && (!f.specialty || f.specialty === d.specialty)).map(d => (
+                      <li key={d.url + d.name} className="py-2">
+                        <strong>{d.name}</strong> · {d.specialty} · {d.institution}, {d.city} · {" "}
+                        <a href={d.url} target="_blank" rel="noreferrer" className="text-sm underline">
+                          {lang === "hi" ? "स्रोत" : "Source"} ({d.as_of})
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="hint">{lang === "hi" ? "ओपीडी का समय और शुल्क अस्पताल से पूछें।" : "Confirm OPD hours and fees with the hospital. Fee and schedule filters apply to sample profiles."}</p>
+                </section>
+              )}
               <section className="card p-0" aria-label={t("d.modeDoc")}>
                 <DoctorList items={docs?.results ?? null} onHospital={(id) => open({ id })} highlightDay={df.day} />
               </section>
@@ -309,7 +326,11 @@ export default function Discover() {
                           <SourceChip f={r as Facility & Sourced} />
                           <Rating value={r.rating} />
                           {r.emergency_24x7 && <span className="chip bg-bad-bg text-bad">24×7</span>}
-                          {r.accepts_pmjay && <span className="chip">PM-JAY</span>}
+                          {r.pmjay_empanelled ? (
+                            <span className="chip" title={r.pmjay_source}>PM-JAY empanelled (official list, {r.pmjay_as_of})</span>
+                          ) : r.facility_type === "hospital" && (
+                            <span className="chip-gray">{lang === "hi" ? "PM-JAY पोर्टल पर जाँचें" : "Check on the PM-JAY portal"}</span>
+                          )}
                           {r.nabh && <span className="chip">NABH</span>}
                           {r.price != null && <span className="num ml-auto font-semibold text-ink">{inr(r.price)}</span>}
                         </div>
@@ -342,6 +363,11 @@ export default function Discover() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
                 <SourceChip f={selected} />
+                  {selected.pmjay_empanelled && (
+                    <a className="chip underline" target="_blank" rel="noreferrer" href={selected.pmjay_source}>
+                      PM-JAY empanelled (official list, {selected.pmjay_as_of})
+                    </a>
+                  )}
                 <Rating value={selected.rating} />
                 {!!selected.beds && <span className="chip-gray">{t("src.beds", { n: selected.beds })}</span>}
               </div>

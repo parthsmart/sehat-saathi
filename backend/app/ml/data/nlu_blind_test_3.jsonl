@@ -1,0 +1,50 @@
+{"text":"Akola me ECG Rs 350 tak mil jayega?","procedure_code":"DX-ECG","city":"Akola","budget_inr":350}
+{"text":"Bellary heart echo under Rs 2300","procedure_code":"DX-ECHO","city":"Ballari","budget_inr":2300}
+{"text":"तिरुनेलवेली में केएफटी 900 रुपये","procedure_code":"DX-KFT","city":"Tirunelveli","budget_inr":900}
+{"text":"Tirupur HbA1c budget 600","procedure_code":"DX-HBA1C","city":"Tiruppur","budget_inr":600}
+{"text":"Pondicherry liver function test for Rs 1,200","procedure_code":"DX-LFT","city":"Puducherry","budget_inr":1200}
+{"text":"Lipid profile Amravati near bus stop","procedure_code":"DX-LIPID","city":"Amravati","budget_inr":null}
+{"text":"भिलाई में डायलिसिस तीन हजार","procedure_code":"PR-DIAL","city":"Bhilai","budget_inr":3000}
+{"text":"MRI scan Bhavnagar ₹8k","procedure_code":"DX-MRI","city":"Bhavnagar","budget_inr":8000}
+{"text":"motiyabind Jamnagar 45 hazar","procedure_code":"SX-CAT","city":"Jamnagar","budget_inr":45000}
+{"text":"hip replacement in Bokaro for 2.5 lakhs","procedure_code":"SX-THR","city":"Bokaro","budget_inr":250000}
+{"text":"नांदेड़ में सीबीसी 450 रुपए","procedure_code":"DX-CBC","city":"Nanded","budget_inr":450}
+{"text":"Nellore brain CT scan around Rs 5000","procedure_code":"DX-CT","city":"Nellore","budget_inr":5000}
+{"text":"Gulbarga knee replacement under 2 lac","procedure_code":"SX-TKR","city":"Kalaburagi","budget_inr":200000}
+{"text":"Erode stress treadmill test budget INR 1300","procedure_code":"DX-TMT","city":"Erode","budget_inr":1300}
+{"text":"आसनसोल में एंडोस्कोपी सुविधा","procedure_code":"PR-ENDO","city":"Asansol","budget_inr":null}
+{"text":"Saharanpur coronary angiography ₹15,000","procedure_code":"PR-ANGIO","city":"Saharanpur","budget_inr":15000}
+{"text":"Vellore abdomen USG budget 1100","procedure_code":"DX-USG","city":"Vellore","budget_inr":1100}
+{"text":"मालेगांव हर्निया 55 हजार","procedure_code":"SX-HERN","city":"Malegaon","budget_inr":55000}
+{"text":"Jalgaon normal delivery hospital","procedure_code":"SX-NDEL","city":"Jalgaon","budget_inr":null}
+{"text":"Kurnool appendectomy ₹49000","procedure_code":"SX-APPX","city":"Kurnool","budget_inr":49000}
+{"text":"Patiala cesarean within 70 thousand","procedure_code":"SX-CSEC","city":"Patiala","budget_inr":70000}
+{"text":"कीमो कोरबा 20 हजार","procedure_code":"PR-CHEMO","city":"Korba","budget_inr":20000}
+{"text":"Tuticorin ACL ligament repair under 1 lakh","procedure_code":"SX-ACL","city":"Thoothukudi","budget_inr":100000}
+{"text":"Agartala X ray 300 rupees","procedure_code":"DX-XRAY","city":"Agartala","budget_inr":300}
+{"text":"bypass in Kakinada Rs 3 lakh","procedure_code":"SX-CABG","city":"Kakinada","budget_inr":300000}
+{"text":"लातूर बच्चेदानी ऑपरेशन","procedure_code":"SX-HYST","city":"Latur","budget_inr":null}
+{"text":"Rajahmundry angioplasty 1.2 lac","procedure_code":"SX-PTCA","city":"Rajamahendravaram","budget_inr":120000}
+{"text":"Dhulia complete blood count budget 500","procedure_code":"DX-CBC","city":"Dhule","budget_inr":500}
+{"text":"Rohtak PCNL surgery places","procedure_code":"SX-PCNL","city":"Rohtak","budget_inr":null}
+{"text":"Ahmednagar LFT 800 rs","procedure_code":"DX-LFT","city":"Ahilyanagar","budget_inr":800}
+{"text":"Quilon ECG INR 250","procedure_code":"DX-ECG","city":"Kollam","budget_inr":250}
+{"text":"भीलवाड़ा रीढ़ की सर्जरी","procedure_code":"SX-SPINE","city":"Bhilwara","budget_inr":null}
+{"text":"Berhampur kidney function test","procedure_code":"DX-KFT","city":"Brahmapur","budget_inr":null}
+{"text":"मुजफ्फरनगर टॉन्सिल बजट 35 हजार","procedure_code":"SX-TONS","city":"Muzaffarnagar","budget_inr":35000}
+{"text":"Cuddapah gall bladder removal up to 85k","procedure_code":"SX-CHOLE","city":"Kadapa","budget_inr":85000}
+{"text":"मथुरा इको जांच बजट 1500","procedure_code":"DX-ECHO","city":"Mathura","budget_inr":1500}
+{"text":"पुदुचेरी ट्रेडमिल जांच","procedure_code":"DX-TMT","city":"Puducherry","budget_inr":null}
+{"text":"अगरतला में सीबीसी जांच कहाँ होगी","procedure_code":"DX-CBC","city":"Agartala","budget_inr":null}
+{"text":"अकोला सोनोग्राफी कहाँ करें","procedure_code":"DX-USG","city":"Akola","budget_inr":null}
+{"text":"वेल्लोर में एक्स-रे","procedure_code":"DX-XRAY","city":"Vellore","budget_inr":null}
+{"text":"Tiruppur liver panel","procedure_code":"DX-LFT","city":"Tiruppur","budget_inr":null}
+{"text":"Patiala glycosylated haemoglobin test","procedure_code":"DX-HBA1C","city":"Patiala","budget_inr":null}
+{"text":"रोहतक लिपिड प्रोफाइल","procedure_code":"DX-LIPID","city":"Rohtak","budget_inr":null}
+{"text":"Is there an information desk at Jamnagar?","procedure_code":null,"city":"Jamnagar","budget_inr":null}
+{"text":"अमरावती में अस्पताल कब खुलेगा","procedure_code":null,"city":"Amravati","budget_inr":null}
+{"text":"I went for a walk yesterday","procedure_code":null,"city":null,"budget_inr":null}
+{"text":"कल काम से बाहर गया","procedure_code":null,"city":null,"budget_inr":null}
+{"text":"बल्लारी का अस्पताल","procedure_code":null,"city":"Ballari","budget_inr":null}
+{"text":"Kurnool me ambulance contact","procedure_code":null,"city":"Kurnool","budget_inr":null}
+{"text":"how do I change my city","procedure_code":null,"city":null,"budget_inr":null}

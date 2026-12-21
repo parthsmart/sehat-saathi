@@ -48,8 +48,8 @@ const L = {
 type K = keyof typeof L;
 
 type Price = { price_basis: string; price_basis_hi: string };
-type Cat = Price & { id: string; salt: string; salt_hi: string; strength: string; form: string; purpose: string; purpose_hi: string; brands: string[]; brand_price_per_10: number; generic_price_per_10: number; generic_source?: "jan_aushadhi" | "indicative"; jan_aushadhi?: { drug_code: number; product: string; pack: number; mrp: number; as_of: string; url: string } | null; saving_per_10: number; saving_pct: number };
-type Med = { id: number; name: string; catalogue_id: string | null; strength: string; dose: number; times: string[]; with_food: string; end_date: string | null; stock: number | null; salt: string | null; salt_hi: string | null; ended: boolean; days_left: number | null; refill_due: boolean; monthly_cost: (Price & { brand: number; generic: number; saving: number }) | null };
+type Cat = Price & { id: string; salt: string; salt_hi: string; strength: string; form: string; purpose: string; purpose_hi: string; brands: string[]; brand_price_per_10: number | null; generic_price_per_10: number; generic_source?: "jan_aushadhi" | "indicative"; jan_aushadhi?: { drug_code: number; product: string; pack: number; mrp: number; as_of: string; url: string } | null; saving_per_10: number | null; saving_pct: number | null };
+type Med = { id: number; name: string; catalogue_id: string | null; strength: string; dose: number; times: string[]; with_food: string; end_date: string | null; stock: number | null; salt: string | null; salt_hi: string | null; ended: boolean; days_left: number | null; refill_due: boolean; monthly_cost: (Price & { brand: number | null; generic: number; saving: number | null }) | null };
 type Dose = { medication_id: number; name: string; strength: string; dose: number; with_food: string; time: string; scheduled_for: string; status: "taken" | "skipped" | "due" | "missed" | "upcoming" };
 type Today = { doses: Dose[]; counts: Record<string, number>; as_needed: Med[]; refills: Med[] };
 type Pair = { names: string[]; text: string; text_hi: string; severity?: "important" | "check" };
@@ -240,7 +240,7 @@ function MineView({ meds, check, s, fmtTime, lang, reload }: Common & { meds: Me
                     {m.with_food && <span className="chip-gray">{s(m.with_food === "before" ? "before" : "after")}</span>}
                     {m.refill_due && <span className="rounded-full bg-warn-bg px-2 text-[12px] font-semibold text-warn">{s("daysLeft", { n: m.days_left ?? 0 })}</span>}
                   </p>
-                  {m.monthly_cost && m.monthly_cost.saving > 0 && (
+                  {m.monthly_cost?.saving != null && m.monthly_cost.saving > 0 && (
                     <p className="mt-1 flex items-center gap-1 text-[13px] font-medium text-ok"><IndianRupee size={13} aria-hidden />{s("saveUp", { x: inr(m.monthly_cost.saving) })}</p>
                   )}
                 </div>
@@ -307,7 +307,7 @@ function AddSheet({ open, onClose, onSaved, s, lang, fmtTime }: Common & { open:
                 <li key={h.id}><button type="button" className="w-full px-3 py-2.5 text-left text-[14px] hover:bg-surface-2"
                   onClick={() => { setCat(h); setName(`${h.brands[0] ?? h.salt} ${h.strength.split(" ")[0]}`); setHits([]); }}>
                   <span className="font-medium text-ink">{lang === "hi" ? h.salt_hi : h.salt} {h.strength}</span>
-                  <span className="block text-[12.5px] text-sub">{h.brands.join(", ")} · {lang === "hi" ? h.purpose_hi : h.purpose}</span>
+                  <span className="block text-[12.5px] text-sub">{[h.brands.join(", "), lang === "hi" ? h.purpose_hi : h.purpose].filter(Boolean).join(" · ")}</span>
                 </button></li>
               ))}
             </ul>
@@ -462,13 +462,13 @@ function SaveView({ s, lang }: Common) {
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="text-[15px] font-semibold text-ink">{lang === "hi" ? h.salt_hi : h.salt} <span className="font-normal text-sub">{h.strength}</span></p>
-                <p className="text-[12.5px] text-sub">{h.brands.join(", ")} · {lang === "hi" ? h.purpose_hi : h.purpose}</p>
+                <p className="text-[12.5px] text-sub">{[h.brands.join(", "), lang === "hi" ? h.purpose_hi : h.purpose].filter(Boolean).join(" · ")}</p>
               </div>
               <div className="flex items-center gap-4 text-right">
-                <div><p className="text-[11.5px] text-muted">{s("brand")}</p><p className="num text-[14px] text-body line-through decoration-muted">{inr(h.brand_price_per_10)}</p></div>
+                {h.brand_price_per_10 != null && <div><p className="text-[11.5px] text-muted">{s("brand")}</p><p className="num text-[14px] text-body line-through decoration-muted">{inr(h.brand_price_per_10)}</p></div>}
                 <div><p className="text-[11.5px] text-muted">{s("generic")}</p><p className="num text-[15px] font-semibold text-ink">{inr(h.generic_price_per_10)}</p>
                   <p className="text-[11px] text-muted" title={h.jan_aushadhi ? `${h.jan_aushadhi.product} · ${h.jan_aushadhi.pack} = ₹${h.jan_aushadhi.mrp}` : undefined}>{h.jan_aushadhi ? s("jaMrp") : s("est")}</p></div>
-                <span className="rounded-full bg-ok-bg px-2.5 py-0.5 text-[12.5px] font-semibold text-ok">{s("cheaper", { p: h.saving_pct })}</span>
+                {h.saving_pct != null && <span className="rounded-full bg-ok-bg px-2.5 py-0.5 text-[12.5px] font-semibold text-ok">{s("cheaper", { p: h.saving_pct })}</span>}
               </div>
             </li>
           ))}
