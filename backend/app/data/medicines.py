@@ -11,6 +11,10 @@ Brand names are only search aliases so people can type what is printed on their 
 
 PRICE_BASIS = "Indicative synthetic price per 10 units, for demonstration. Check the real price at your pharmacy or Jan Aushadhi Kendra."
 PRICE_BASIS_HI = "उदाहरण के लिए अनुमानित (सिंथेटिक) कीमत, प्रति 10 यूनिट। असली कीमत अपनी फ़ार्मेसी या जन औषधि केंद्र पर पूछें।"
+PRICE_BASIS_JA_ONLY = ("Official Jan Aushadhi MRP (per 10 units, from the government list). "
+                       "No brand price is available, so no saving is shown.")
+PRICE_BASIS_JA_ONLY_HI = ("जन औषधि की सरकारी MRP (प्रति 10 यूनिट, सरकारी सूची से)। "
+                          "ब्रांड की कीमत उपलब्ध नहीं है, इसलिए बचत नहीं दिखाई गई है।")
 PRICE_BASIS_JA = ("Generic price: official Jan Aushadhi MRP (per 10 units, from the government list). "
                   "Brand price is an indicative estimate; check it at your pharmacy.")
 PRICE_BASIS_JA_HI = ("जेनेरिक कीमत: जन औषधि की सरकारी MRP (प्रति 10 यूनिट, सरकारी सूची से)। "
@@ -242,8 +246,8 @@ _ADDITIONS = [
 ]
 for mid, salt, strength, form, cls, code, product, pack, mrp in _ADDITIONS:
     JAN_AUSHADHI[mid] = (code, product, pack, mrp)
-    # Illustrative brand comparison only. No brand name or market quote is implied.
-    _ROWS.append((mid, salt, salt, strength, form, cls, "", "", [], round(2 * mrp / pack * 10, 2), None))
+    # No sourced brand price, so none is stored and no saving is shown.
+    _ROWS.append((mid, salt, salt, strength, form, cls, "", "", [], None, None))
 
 
 def _entry(r) -> dict:

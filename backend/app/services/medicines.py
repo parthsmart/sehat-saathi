@@ -6,7 +6,7 @@ import re
 from difflib import SequenceMatcher
 from itertools import combinations
 
-from ..data.medicines import BY_ID, CATALOGUE, DISCLAIMER, DISCLAIMER_HI, INTERACTIONS, PRICE_BASIS, PRICE_BASIS_HI, PRICE_BASIS_JA, PRICE_BASIS_JA_HI
+from ..data.medicines import BY_ID, CATALOGUE, DISCLAIMER, DISCLAIMER_HI, INTERACTIONS, PRICE_BASIS, PRICE_BASIS_HI, PRICE_BASIS_JA, PRICE_BASIS_JA_HI, PRICE_BASIS_JA_ONLY, PRICE_BASIS_JA_ONLY_HI
 
 MATCH_SURE = 0.86   # at or above: treat as this medicine
 MATCH_MAYBE = 0.74  # between: show as "did you mean…?" and ask the user to confirm
@@ -59,15 +59,18 @@ def match(name: str) -> tuple[dict | None, float]:
 
 
 def _basis(m: dict) -> dict:
+    if m["brand_price_per_10"] is None:
+        return {"price_basis": PRICE_BASIS_JA_ONLY, "price_basis_hi": PRICE_BASIS_JA_ONLY_HI}
     ja = m.get("generic_source") == "jan_aushadhi"
     return {"price_basis": PRICE_BASIS_JA if ja else PRICE_BASIS, "price_basis_hi": PRICE_BASIS_JA_HI if ja else PRICE_BASIS_HI}
 
 
 def public(m: dict) -> dict:
-    saving = m["brand_price_per_10"] - m["generic_price_per_10"]
+    brand = m["brand_price_per_10"]
+    saving = None if brand is None else brand - m["generic_price_per_10"]
     return {k: v for k, v in m.items() if k != "cls"} | {
         "saving_per_10": saving,
-        "saving_pct": round(100 * saving / m["brand_price_per_10"]) if m["brand_price_per_10"] else 0,
+        "saving_pct": round(100 * saving / brand) if brand else None,
     } | _basis(m)
 
 
@@ -87,8 +90,9 @@ def search(q: str, limit: int = 10) -> list[dict]:
 
 def monthly_cost(m: dict, units_per_day: float) -> dict:
     per_month = units_per_day * 30 / 10
-    brand, generic = round(m["brand_price_per_10"] * per_month), round(m["generic_price_per_10"] * per_month)
-    return {"brand": brand, "generic": generic, "saving": brand - generic} | _basis(m)
+    generic = round(m["generic_price_per_10"] * per_month)
+    brand = None if m["brand_price_per_10"] is None else round(m["brand_price_per_10"] * per_month)
+    return {"brand": brand, "generic": generic, "saving": None if brand is None else brand - generic} | _basis(m)
 
 
 def check(entries: list[dict]) -> dict:
