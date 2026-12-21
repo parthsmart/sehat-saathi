@@ -121,12 +121,12 @@ def seed(db: Session, rng_seed: int = 42) -> None:
         if n_hosp < MIN_HOSPITALS:  # top up so every city works; these are labelled synthetic
             mix = _facility_mix(rng, tier) if not facilities else [("hospital", "private")] * (MIN_HOSPITALS - n_hosp)
             facilities += [_synthetic_facility(rng, city, ft, cat, used) for ft, cat in mix]
+        db.add_all(facilities)
+        db.flush()  # one round trip per city, not per hospital: the database may be far away
         for h in facilities:
-            db.add(h)
-            db.flush()
             _add_doctors(db, rng, h, state)
             _add_prices(db, rng, h, city.tier, procedures)
-    db.commit()
+        db.commit()  # keep each finished city, so an interrupted start carries on from there
     if have:  # new facilities: the cost model must learn their prices
         (settings.model_dir / "cost_model.joblib").unlink(missing_ok=True)
 
