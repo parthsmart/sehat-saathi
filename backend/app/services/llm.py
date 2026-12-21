@@ -21,7 +21,8 @@ import re
 from collections import Counter, OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
+from time import monotonic
 from typing import Any, Callable, Iterator
 
 import httpx
@@ -70,6 +71,37 @@ def judge_provider() -> str | None:
 
 
 # ---------------------------------------------------------------- privacy
+
+_deadline: ContextVar[float | None] = ContextVar("llm_deadline", default=None)
+
+
+@contextmanager
+def deadline(end: float) -> Iterator[None]:
+    """Absolute monotonic deadline, scoped to the current request and its workers."""
+    outer = _deadline.get()
+    token = _deadline.set(end if outer is None else min(end, outer))
+    try:
+        yield
+    finally:
+        _deadline.reset(token)
+
+
+def remaining() -> float | None:
+    end = _deadline.get()
+    return None if end is None else max(0.0, end - monotonic())
+
+
+def _http_timeout() -> float:
+    left = remaining()
+    if left is None:
+        return settings.llm_timeout
+    # Round down to the transport budget. Never pass zero (which can mean
+    # no timeout in some clients) or start a request with less than 1 ms.
+    milliseconds = int(left * 1000)
+    if not milliseconds:
+        raise TimeoutError
+    return min(milliseconds / 1000, settings.llm_timeout)
+
 
 _private = ContextVar("private_llm_call", default=False)
 
@@ -159,7 +191,7 @@ def _openai_compat(provider: str, system: str, user: str, schema: dict | None, m
     if provider == "openrouter":
         headers["X-Title"] = "Sehat Saathi (hackathon demo)"
     try:
-        r = httpx.post(f"{ENDPOINTS[provider]}/chat/completions", json=body, headers=headers, timeout=settings.llm_timeout)
+        r = httpx.post(f"{ENDPOINTS[provider]}/chat/completions", json=body, headers=headers, timeout=_http_timeout())
         if r.status_code != 200:
             log.warning("%s returned HTTP %s", provider, r.status_code)
             return None
@@ -167,12 +199,24 @@ def _openai_compat(provider: str, system: str, user: str, schema: dict | None, m
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
         log.warning("%s call failed", provider)
         return None
+    if remaining() is not None:
+        # A malformed answer must trigger failover, not be rescued by extracting
+        # an arbitrary JSON fragment from a longer string.
+        if not isinstance(content, str):
+            return None
+        try:
+            parsed = json.loads(content)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
     return _parse_json(content)
 
 
 def _claude(system: str, user: str, schema: dict | None, max_tokens: int) -> dict | None:
     from .assistant import claude_json  # optional paid provider, kept for completeness
-    return claude_json(system, [{"role": "user", "content": user}], schema or {"type": "object"}, max_tokens=max_tokens)
+    options = {} if remaining() is None else {"timeout": _http_timeout()}
+    return claude_json(system, [{"role": "user", "content": user}], schema or {"type": "object"},
+                       max_tokens=max_tokens, **options)
 
 
 def _parse_json(text: str) -> dict | None:
@@ -194,17 +238,21 @@ def _parse_json(text: str) -> dict | None:
 
 def call_many(providers: list[str], system: str, user: str, schema: dict | None = None,
               max_tokens: int = 1500) -> dict[str, dict | None]:
-    # ThreadPoolExecutor does not propagate ContextVars. Keep the worker private
-    # even if the caller times out before the provider finishes.
-    worker = private_calls()(call_json) if _private.get() else call_json
-    futures = {p: _pool.submit(worker, p, system, user, schema, max_tokens) for p in providers}
-    out = {}
-    for p, f in futures.items():
+    # Submit only the HTTP leaf calls. Each worker needs its own context, even
+    # when the request stops waiting before the worker has finished.
+    futures = {}
+    for provider in dict.fromkeys(providers):
+        if remaining() == 0:
+            break
+        futures[provider] = _pool.submit(copy_context().run, call_json, provider, system, user, schema, max_tokens)
+    out = dict.fromkeys(providers)
+    for provider, future in futures.items():
+        left = remaining()
         try:
-            out[p] = f.result(timeout=settings.llm_timeout + 2)
-        except Exception:  # timeout or unexpected error: abstain
-            log.warning("%s abstained", p)
-            out[p] = None
+            out[provider] = future.result(timeout=settings.llm_timeout + 2 if left is None else left)
+        except Exception:
+            future.cancel()  # drop work still queued when the request expired
+            log.warning("%s abstained", provider)
     return out
 
 
@@ -233,7 +281,10 @@ def judge(question: str, text: str, options: list[Any]) -> int | None:
               'Return {"choice": <index>, "reason": "<short>"}.')
     user = f"Message:\n{text}\n\nQuestion: {question}\nOptions:\n" + "\n".join(
         f"{i}: {json.dumps(o, ensure_ascii=False)}" for i, o in enumerate(options))
-    res = call_json(jp, system, user, None, 300)
+    if remaining() is None:
+        res = call_json(jp, system, user, None, 300)
+    else:
+        res = call_many([jp], system, user, None, 300).get(jp)
     try:
         idx = int(res["choice"]) if res else None
     except (KeyError, TypeError, ValueError):

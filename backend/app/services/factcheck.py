@@ -1,6 +1,7 @@
 """Check user-supplied text only. No storage, link resolution or model-written advice."""
 import json
 import re
+from time import monotonic
 
 from ..config import settings
 from ..data.health_facts import FACTS
@@ -292,8 +293,7 @@ def _pieces(text):
         yield sentence[start:]
 
 
-def _claims(text):
-    accepted = _matches(_scrubbed(text))
+def _claims(text, accepted):
     claims, unknown = [], []
     for piece in _pieces(LINK.sub(";", text)):
         piece = piece.strip(" ,")
@@ -447,29 +447,37 @@ def _scrubbed(text):
     return LINK.sub("[link]", clean)
 
 
+AI_BUDGET = 10.0
+SAFETY_ATTEMPT = 4.0
+
+
 @llm.private_calls()
-def _safety_check(text):
-    if not settings.use_llm or INJECTION.search(text):
-        return None
-    clean = _scrubbed(text)
-    try:
-        providers = llm.extractors()
-        provider = providers[0] if providers else llm.judge_provider()
+def _safety_check(text, clean, end):
+    """Return a validated (label, quote), including ('none', ''), or None on failure."""
+    providers = dict.fromkeys([*llm.extractors(), llm.judge_provider()])
+    for provider in providers:
         if not provider:
-            return None
-        # One provider, one classification, with the shared worker timeout.
-        result = llm.call_many([provider], SAFETY_SYSTEM, clean).get(provider)
-        if not isinstance(result, dict):
-            return None
+            continue
+        now = monotonic()
+        if now >= end:
+            break
+        attempt_end = min(end, now + SAFETY_ATTEMPT)
+        try:
+            with llm.deadline(attempt_end):
+                result = llm.call_many([provider], SAFETY_SYSTEM, clean).get(provider)
+        except Exception:
+            continue
+        if monotonic() >= attempt_end or not isinstance(result, dict):
+            continue
         label, quote = result.get("label"), result.get("quote")
+        if label == "none":
+            return "none", ""
         if not isinstance(label, str) or (label != "emergency_now" and label not in SAFETY):
-            return None
-        if (not isinstance(quote, str) or not quote.strip() or quote not in clean
-                or quote not in text or not llm.grounded_quote(quote, clean)):
-            return None
-        return label, quote
-    except Exception:
-        return None
+            continue
+        if (isinstance(quote, str) and quote.strip() and quote in clean
+                and quote in text and llm.grounded_quote(quote, clean)):
+            return label, quote
+    return None
 
 
 def _add_caution(scam, label, quote):
@@ -490,14 +498,26 @@ MEDICINE_ADVICE = ("Do not stop or change medicine without asking your doctor.",
 
 def check(text, lang=None):
     """Both languages are always returned. A local emergency bypasses all providers."""
+    end = monotonic() + AI_BUDGET
     emergency = _emergency(text)
+    ai_checked = False
     scam = {"level": "none", "flags": []}
     claims, unknown = [], []
     label = None
     if not emergency:
-        concern = _safety_check(text)
-        if concern:
-            label, quote = concern
+        accepted = {}
+        if settings.use_llm and not INJECTION.search(text):
+            clean = _scrubbed(text)
+            with llm.deadline(end):
+                answer = _safety_check(text, clean, end)
+                if answer is not None:
+                    ai_checked = True
+                    if answer[0] != "none":
+                        label, quote = answer
+                    if label != "emergency_now" and llm.remaining():
+                        matches = _matches(clean)
+                        if llm.remaining():
+                            accepted = matches
         if label == "emergency_now":
             emergency = EMERGENCY.copy()
             scam["flags"].append(dict(code=label, severity="high", title="Possible current emergency",
@@ -505,8 +525,8 @@ def check(text, lang=None):
                                       why_hi=emergency["text_hi"], evidence=quote))
         else:
             scam = _scam(text)
-            claims, unknown = _claims(text)
-            if concern:
+            claims, unknown = _claims(text, accepted)
+            if label:
                 _add_caution(scam, label, quote)
 
     flags = {f["code"] for f in scam["flags"] if f["code"] != "unknown_link"}
@@ -531,7 +551,7 @@ def check(text, lang=None):
         overall = "false"
     elif "misleading" in verdicts:
         overall = "misleading"
-    elif flags or unknown or not claims:
+    elif flags or unknown or not claims or (settings.use_llm and not ai_checked):
         overall = "cant_verify"
     else:
         overall = "supported"
@@ -578,7 +598,7 @@ def check(text, lang=None):
         item = correction or claims[0]
         share += " " + item["fact"]
         share_hi += " " + item["fact_hi"]
-    return dict(emergency=emergency, overall=overall, headline=en, headline_hi=hi, scam=scam, claims=claims,
+    return dict(ai_checked=ai_checked, emergency=emergency, overall=overall, headline=en, headline_hi=hi, scam=scam, claims=claims,
                 unmatched_claims=unknown, actions=actions, share_text=share, share_text_hi=share_hi,
                 disclaimer="Only selected claims and warning signs are checked. Sender, links and products are not verified. This is not medical advice.",
                 disclaimer_hi="केवल कुछ दावों और संकेतों की जाँच होती है। भेजने वाले, लिंक और उत्पाद की पुष्टि नहीं हुई है। यह चिकित्सा सलाह नहीं है।")

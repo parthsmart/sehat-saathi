@@ -1,6 +1,7 @@
 """Authored regression cases, not real-world estimates of scam detection accuracy."""
 from datetime import date
 import re
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -190,7 +191,15 @@ def test_failure_and_privacy(monkeypatch):
     assert seen and out["claims"][0]["agreed_by"] == ["rules"]
     assert "432198" not in out["share_text"]
     models(monkeypatch, lambda *_: (_ for _ in ()).throw(TimeoutError()))
-    assert fc.check("TB is curable")["overall"] == "supported"
+    assert fc.check("TB is curable")["overall"] == "cant_verify"
+
+
+def claim_providers(monkeypatch, replies):
+    def call(names, system, clean):
+        if system == fc.SAFETY_SYSTEM:
+            return {names[0]: {"label": "none"}}
+        return replies
+    models(monkeypatch, call)
 
 
 def test_model_votes_and_ties(monkeypatch):
@@ -200,16 +209,16 @@ def test_model_votes_and_ties(monkeypatch):
 
     a = answer("vaccine_autism", verdict="supported", fact="made up")
     b = answer("vaccines_no_autism")
-    models(monkeypatch, lambda *_: {"a": a, "b": a})
+    claim_providers(monkeypatch, {"a": a, "b": a})
     claim = fc.check(text)["claims"][0]
     assert claim["fact"] == fc.INDEX["vaccine_autism"]["fact"]
     assert claim["verdict"] == "false" and claim["agreed_by"] == ["a", "b"]
-    models(monkeypatch, lambda *_: {"a": a, "b": b})
+    claim_providers(monkeypatch, {"a": a, "b": b})
     monkeypatch.setattr(llm, "judge", lambda *_: 0)
     assert fc.check(text)["claims"][0]["agreed_by"] == ["a", "judge"]
     monkeypatch.setattr(llm, "judge", lambda *_: None)
     assert fc.check(text)["overall"] == "cant_verify"
-    models(monkeypatch, lambda *_: {"a": answer("missing"), "b": answer("vaccine_autism", quote="invented")})
+    claim_providers(monkeypatch, {"a": answer("missing"), "b": answer("vaccine_autism", quote="invented")})
     assert fc.check(text)["overall"] == "cant_verify"
 
 
@@ -251,7 +260,7 @@ def test_contact_redaction():
 def test_false_match_same_topic(monkeypatch):
     text = "Vaccines improve eyesight"
     wrong = {"claims": [dict(start=0, end=len(text), fact_id="vaccine_autism")]}
-    models(monkeypatch, lambda *_: {"a": wrong, "b": wrong})
+    claim_providers(monkeypatch, {"a": wrong, "b": wrong})
     assert fc.check(text)["overall"] == "cant_verify"
 
 @pytest.mark.parametrize("url", ["pmjay.gov.in.fake", "https://pmjay.gov.in@fake.org", "https://gov-in.xyz"])
@@ -300,7 +309,9 @@ def test_private_extractors_and_judge(private_providers, monkeypatch, caplog, ju
         prompt = kwargs["json"]["messages"][1]["content"]
         assert message in prompt
         logging.getLogger("httpcore.http11").debug("echo %s", prompt)
-        if provider == "openrouter":
+        if kwargs["json"]["messages"][0]["content"].startswith(fc.SAFETY_SYSTEM):
+            reply = {"label": "none"}
+        elif provider == "openrouter":
             if judge_error:
                 return llm.httpx.Response(500, text=prompt)
             reply = {"choice": 0, "reason": prompt}
@@ -352,7 +363,7 @@ def test_private_claude_and_context_reset(private_providers, monkeypatch, caplog
         calls.append(True)
         logging.getLogger("anthropic._base_client").debug("Request options %s", args)
         assistant.log.warning("provider failure %s", args)
-        return {"claims": [], "echo": args}
+        return {"label": "none", "claims": [], "echo": args}
 
     monkeypatch.setattr(llm, "extractors", lambda: ["claude"])
     monkeypatch.setattr(assistant, "claude_json", claude)
@@ -744,3 +755,158 @@ def test_classifier_cannot_lower_or_invent(monkeypatch, response):
     out = fc.check("Stop insulin now")
     assert out["overall"] == "dangerous" and not out["emergency"]
     assert out["claims"][0]["agreed_by"] == ["rules"]
+
+
+def _response(content):
+    return llm.httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+
+@pytest.mark.parametrize("failure", [429, 503, "timeout", "json", "fragment", "quote", "unknown"])
+def test_backup_safety_private(private_providers, monkeypatch, caplog, failure):
+    import logging
+    attempts = []
+    text = private_providers + ". OTP 843521"
+    monkeypatch.setattr(llm, "extractors", lambda: ["gemini", "gemini", "groq"])
+
+    def post(url, **kwargs):
+        system, user = kwargs["json"]["messages"]
+        if not system["content"].startswith(fc.SAFETY_SYSTEM):
+            return _response('{"claims":[]}')
+        attempts.append((url, kwargs["timeout"], user["content"]))
+        logging.getLogger("httpcore.http11").debug("request %s", text)
+        if url.startswith(llm.ENDPOINTS["gemini"]):
+            if isinstance(failure, int):
+                return llm.httpx.Response(failure, text=text)
+            if failure == "timeout":
+                raise llm.httpx.ReadTimeout(text)
+            if failure == "json":
+                return _response('{"label":')
+            if failure == "fragment":
+                return _response('sorry {"label":"none"}')
+            if failure == "unknown":
+                return _response('{"label":"safe","quote":"PrivateCanary"}')
+            return _response('{"label":"emergency_now","quote":"invented"}')
+        return _response('{"label":"delays_care","quote":"PrivateCanary"}')
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    out = fc.check(text)
+    assert out["ai_checked"] and out["overall"] == "dangerous" and not out["emergency"]
+    assert [a[0] for a in attempts] == [llm.ENDPOINTS[p] + "/chat/completions" for p in ("gemini", "groq")]
+    assert all(0 < timeout <= 4 and "843521" not in prompt for _, timeout, prompt in attempts)
+    assert "PrivateCanary" not in caplog.text and "843521" not in caplog.text
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ("a", ["a"]), ("b", ["a", "b"]), ("judge", ["a", "b", "judge"]), (None, ["a", "b", "judge"]),
+])
+def test_none_is_success_and_judge_is_last(monkeypatch, answer, expected):
+    attempts = []
+
+    def call(names, system, clean):
+        if system != fc.SAFETY_SYSTEM:
+            return {}
+        attempts.extend(names)
+        return {names[0]: {"label": "none", "quote": ""} if names[0] == answer else None}
+
+    models(monkeypatch, call)
+    out = fc.check("TB is curable")
+    assert attempts == expected
+    assert out["ai_checked"] is bool(answer)
+    assert out["overall"] == ("supported" if answer else "cant_verify")
+
+
+def test_all_fail_preserves_warnings(monkeypatch):
+    attempts = []
+
+    def fail(names, system, clean):
+        attempts.extend(names)
+        raise TimeoutError
+
+    models(monkeypatch, fail)
+    monkeypatch.setattr(llm, "judge_provider", lambda: "a")
+    for text, expected in [("TB is curable", "cant_verify"), ("Stop insulin now", "dangerous"),
+                           ("Send your OTP now", "likely_scam"), ("Vaccines cause autism", "false")]:
+        attempts.clear()
+        out = fc.check(text)
+        assert attempts == ["a", "b"]
+        assert not out["ai_checked"] and out["overall"] == expected
+        if expected in {"dangerous", "likely_scam"}:
+            assert out["scam"]["flags"]
+    attempts.clear()
+    out = fc.check("Crushing pain in my chest")
+    assert out["emergency"] and not attempts and not out["ai_checked"]
+
+
+@pytest.mark.parametrize("slow", ["safety", "claims", "judge"])
+def test_shared_deadline(private_providers, monkeypatch, slow):
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    # One worker also detects a parent job waiting on children in the shared pool.
+    monkeypatch.setattr(fc, "AI_BUDGET", 0.16)
+    monkeypatch.setattr(fc, "SAFETY_ATTEMPT", 0.08)
+    release = Event()
+    calls = []
+    text = "Vaccines cause autism"
+
+    def post(url, **kwargs):
+        system = kwargs["json"]["messages"][0]["content"]
+        phase = ("safety" if system.startswith(fc.SAFETY_SYSTEM) else
+                 "claims" if system.startswith(fc.SYSTEM) else "judge")
+        calls.append((phase, kwargs["timeout"], time.monotonic()))
+        if phase == slow:
+            release.wait(1)
+        if phase == "safety":
+            return _response('{"label":"none"}')
+        if phase == "judge":
+            return _response('{"choice":0}')
+        key = "vaccine_autism" if url.startswith(llm.ENDPOINTS["gemini"]) else "vaccines_no_autism"
+        return _response(json.dumps({"claims": [{"start": 0, "end": len(text), "fact_id": key}]}))
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        monkeypatch.setattr(llm, "_pool", pool)
+        start = time.monotonic()
+        try:
+            result = fc.check(text)
+            elapsed = time.monotonic() - start
+        finally:
+            release.set()
+    assert slow in {phase for phase, _, _ in calls}
+    assert 0.12 <= elapsed < 0.35
+    assert result["overall"] == "false" and result["claims"][0]["agreed_by"] == ["rules"]
+    assert result["ai_checked"] is (slow != "safety")
+    for phase, timeout, at in calls:
+        assert 0 < timeout <= min(0.08 if phase == "safety" else 0.16, start + 0.16 - at + 0.01)
+    assert llm.remaining() is None and llm._http_timeout() == fc.settings.llm_timeout
+
+
+def test_offline_ai_status():
+    out = fc.check("TB is curable")
+    assert not out["ai_checked"] and out["overall"] == "supported"
+
+
+def test_claude_deadline_is_scoped(private_providers, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import assistant
+
+    options = []
+
+    def create(**kwargs):
+        content = SimpleNamespace(type="text", text='{"label":"none","claims":[]}')
+        return SimpleNamespace(stop_reason="end_turn", content=[content])
+
+    def with_options(**kwargs):
+        options.append(kwargs)
+        return sdk
+
+    sdk = SimpleNamespace(with_options=with_options, beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(assistant, "_get_client", lambda: sdk)
+    monkeypatch.setattr(llm, "extractors", lambda: ["claude"])
+    result = fc.check("TB is curable")
+    assert result["ai_checked"]
+    assert len(options) == 2 and all(o["max_retries"] == 0 for o in options)
+    assert 0 < options[0]["timeout"] <= 4 and 0 < options[1]["timeout"] <= 10
+    assistant.claude_json("ordinary", [], {})
+    assert len(options) == 2
