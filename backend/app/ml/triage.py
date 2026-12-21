@@ -28,8 +28,7 @@ RED_FLAGS = [
                                        "head injury", "दुर्घटना"], []),
     ("Unconsciousness / seizure", ["unconscious", "fainted", "not responding", "seizure", "fits", "बेहोश", "behosh", "दौरा",
                                     "collapsed", "collapsing", "collapse suddenly", "passed out",
-                                    "अचानक गिर", "गिर पड़ी", "गिर पड़ा", "गिर गए", "गिर गई", "गिर गया",
-                                    "achanak gir", "gir pada", "gir padi", "gir gaya", "gir gayi", "gir gaye"], []),
+                                    "fit aa raha", "fits aa rahe"], []),
     ("Poisoning / overdose", ["poison", "overdose", "swallowed", "जहर", "zeher", "snake bite", "सांप ने काट",
                                 "snakebite", "snake bit", "bitten by a snake", "bit by a snake",
                                 "साँप ने काट", "सांप काट", "साँप काट", "सर्पदंश",
@@ -80,12 +79,68 @@ def detect_language(text: str) -> str:
     return "hi" if HINDI_RE.search(text) else "en"
 
 
+# Each tuple is a group of independent cues. Require all cues in a short span,
+# in either order, without combining unrelated sentences.
+_PERSON = (r"\b(?:i|he|she|they|child|baby|man|woman|patient|boy|girl|son|daughter|mother|father|"
+           r"main|mai|mujhe|woh|wo|bhai|behe?n|beta|beti|maa|papa|mummy|mamma|mom|dad|dadi|dada|bac+h?[ae]|aunty|uncle|"
+           r"aadmi|ladk[ai]|bhabi|bhabhi|nani|nana|pati|patni|husband|wife)\b|मैं|वह|बच्च|बेट|माँ|मम्मी|पापा|माता|पिता|भाई|बहन|आदमी|महिला|मरीज")
+_FALL = r"\bgir\s+(?:gay[aei]|gyi|gya|gye|pada|padi)\b|गिर\s*(?:गया|गई|गयी|गए|गये|पड़ी|पड़ा)"
+_INJURY = r"\b(?:injur\w*|bleed\w*|blood|chot|khoon|khun|achanak|behosh|chakkar)\b|चोट|खून|अचानक|बेहोश|चक्कर"
+_COMBINATIONS = {
+    "Possible heart attack": [
+        (r"\b(?:chest|breastbone|seena|seene|sine|chh?ati)\b|सीन[ेा]|छाती",
+         r"\b(?:pain|pressure|squeez\w*|crush\w*|tight\w*|heaviness|dard|daba[wv]|jakdan)\b|दर्द|दबाव|जकड़|भारीपन"),
+    ],
+    "Possible stroke": [
+        (r"\b(?:left|right|one[- ]side|ek taraf|baay\w*|daay\w*)\b|एक तरफ|दाहि|बाय[ेाी]|दाय[ेाी]",
+         r"\b(?:weak\w*|numb\w*|kamzor\w*|sun+n?)\b|कमजोर|सुन्न"),
+        (r"\b(?:speech|words|voice|boli|awa+[jz]|zubaan|zaban)\b|आवाज़?|बोली|जुबान|ज़ुबान",
+         r"\b(?:slur\w*|garbled|ladkhad\w*)\b|लड़खड़|लडखड"),
+        (r"\b(?:sudden\w*|achanak)\b|अचानक", r"\b(?:arm|leg|face|speech|haath|pair)\b|हाथ|पैर|चेहर",
+         r"weak|numb|droop|difficulty|kamzor|कमजोर|सुन्न|टेढ़"),
+    ],
+    "Severe breathing difficulty": [
+        (r"\b(?:lips?|skin|fingers?|tongue|hon?th|honth|hont)\b|होंठ|होठ|उंगल|त्वचा",
+         r"\b(?:blue|bluish|grey|neel\w*)\b|नील[ेाी]"),
+        (r"breath|sa+ns|सा[ंँ]स", r"struggl|severe|barely|gasp|फूल|बहुत दिक्कत|बहुत मुश्किल|phool|bahut dikkat"),
+    ],
+    "Heavy bleeding / major injury": [
+        (_PERSON, _FALL, _INJURY),
+        (r"\b(?:head|skull|sar|sir)\b|सिर", r"bleeding|injur|khoon|khun|chot|खून|चोट"),
+        (r"bleeding|khoon|khun|खून", r"heavy|profuse|a lot|bahut|बहुत|तेज़"),
+    ],
+    "Poisoning / overdose": [
+        (r"\b(?:snake|saa?np|saap)\b|सा[ंँ]प|सर्प", r"\b(?:bit\w*|ka+t\w*|das\w*)\b|काट|डस"),
+        (r"\b(?:took|taken|ate|ingested|consumed|khai|kha li)\b|खा ली|खाई|ले ली",
+         r"\b(?:pills?|tablets?|capsules?|medicines?|goli\w*)\b|गोली|गोलिय",
+         r"\b(?:\d{2,}(?=\s+(?:sleeping\s+|pain\s+)?(?:pill|tablet|capsule|goli|गोली))|too many|handful|multiple doses|extra doses|bahut)\b|बहुत|एक साथ"),
+    ],
+    "Pregnancy emergency": [
+        (r"pregnan|garbh|गर्भ", r"bleed|khoon|khun|खून|रक्तस्राव"),
+    ],
+}
+_CUES = {label: [tuple(re.compile(rx) for rx in group) for group in groups]
+         for label, groups in _COMBINATIONS.items()}
+
+
+def _nearby(group, sentence):
+    for match in group[0].finditer(sentence):
+        start = max(0, match.start() - 70)
+        end = match.end() + 70
+        if all(rx.search(sentence, start, end) for rx in group[1:]):
+            return True
+    return False
+
+
 def red_flags(text: str) -> list[str]:
-    t = text.lower()
+    t = re.sub(r"\s+", " ", text.lower().replace("’", "'"))
+    # Avoid substring matches in ordinary words such as benefits or accidentally.
+    t = re.sub(r"\b(?:\w+fits|accidental(?:ly)?)\b", "", t)
+    sentences = re.split(r"[.!?।;]", t)
     hits = []
-    for label, primary, companions in RED_FLAGS:
-        if any(k in t for k in primary):
-            # chest pain alone is still flagged; companions just make it more certain
+    for label, primary, _ in RED_FLAGS:
+        if any(k in t for k in primary) or any(
+                _nearby(group, sentence) for group in _CUES.get(label, ()) for sentence in sentences):
             hits.append(label)
     return hits
 

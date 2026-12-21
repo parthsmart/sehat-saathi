@@ -633,3 +633,25 @@ def score_messages(groups):
                 actual = "harmless"
             results.append((category, index, actual, out["overall"], category == actual))
     return results
+
+
+@pytest.mark.parametrize("message", [
+    "मेरे पति की सांस फूल रही है और होंठ नीले पड़ गए हैं",
+    "Chacha ko left side me achanak kamzori aa gayi, awaaz ladkhada rahi hai",
+    "Husband is having crushing pain in his chest and sweating",
+    "Nana ji ko saanp ne dasa",
+    "I took 30 sleeping pills",
+    "Beta chhat se gir gaya, sir se khoon beh raha hai",
+    "बेटा गिर गया और उसे चोट लगी है",
+])
+def test_shared_red_flag_combinations(message):
+    assert fc.triage.red_flags(message)
+
+
+@pytest.mark.parametrize("message", [
+    "Bhai match me India gir gayi, 5 wicket",
+    "भाई का फ़ोन गिर गया", "गिर गए", "gir gayi", "beta gir gaya",
+    "I took my usual tablet at 10 am", "नए जूते गिर गए",
+])
+def test_shared_context_controls(message):
+    assert not fc.triage.red_flags(message)
