@@ -161,7 +161,7 @@ AI         Gemini, Groq, OpenRouter, NVIDIA (free tiers), cross-checked by vote,
 ## Known limits (before real-world use)
 
 - **Data:** facilities and PM-JAY rates are real; hospital prices, doctors and the training bills are not. Real use needs hospital-published rates, an empanelment feed and real (anonymised) bill data. OpenStreetMap coverage is uneven, and some mapped places may have closed.
-- **Auth:** the `X-User-Id` and `X-Role` headers are placeholders for real authentication (JWT, Supabase or similar).
+- **Auth:** there are no patient accounts. Each device keeps a random ID that its plans and profile are saved under, so clearing the browser loses them. Admin uses one shared passcode (`ADMIN_PASSCODE`, admin stays closed until it is set). Real use needs proper sign-in with roles (JWT, Supabase or similar).
 - **Database:** SQLite with Python distance maths. Production would use Postgres + PostGIS.
 - **Free AI tiers** have rate limits and may use prompts for training, which is why identifiers are scrubbed first.
 

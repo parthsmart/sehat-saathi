@@ -1,13 +1,17 @@
 """Healthcare-administrator endpoints: manage facility data and prices, view stats.
 
-Protected by a placeholder header check (X-Role: admin). Replace with real role-based auth.
+Every request must carry the passcode from the ADMIN_PASSCODE setting in the X-Admin-Passcode header.
+Without a passcode of at least 12 characters on the server, the endpoints stay closed.
 """
+
+import hmac
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..db import get_db
 from ..ml import cost_model, triage_model
 from ..models import City, Doctor, Hospital, HospitalPrice, Plan, Procedure
@@ -16,9 +20,15 @@ from .facilities import hospital_dict
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-def require_admin(x_role: str = Header("")):
-    if x_role != "admin":
-        raise HTTPException(403, "Admin role required")
+MIN_PASSCODE = 12
+
+
+def require_admin(x_admin_passcode: str = Header("")):
+    expected = settings.admin_passcode.strip()
+    if len(expected) < MIN_PASSCODE:
+        raise HTTPException(503, "Admin access is not set up on this server")
+    if not hmac.compare_digest(x_admin_passcode.encode(), expected.encode()):
+        raise HTTPException(403, "Wrong admin passcode")
 
 
 @router.get("/stats", dependencies=[Depends(require_admin)])

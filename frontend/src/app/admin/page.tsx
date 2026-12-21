@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { BrainCircuit, Database, IndianRupee, RefreshCw, ShieldAlert } from "lucide-react";
-import { api, Facility } from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { BrainCircuit, Database, IndianRupee, LockKeyhole, RefreshCw } from "lucide-react";
+import { adminPasscode, api, ApiError, Facility } from "@/lib/api";
 import { useCities } from "@/lib/hooks";
 import { useT, type TKey } from "@/lib/i18n";
 import { ErrorState } from "@/components/ui";
@@ -19,6 +19,58 @@ type Stats = { cities: number; facilities: number; real_facilities?: number; doc
 const pct = (x?: number, d = 0) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
 
 export default function Admin() {
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => setOpen(!!adminPasscode.get()), []);
+  const lock = useCallback(() => { adminPasscode.set(""); setOpen(false); }, []);
+  if (open === null) return null;
+  return open ? <Console onLock={lock} /> : <SignIn onOpen={() => setOpen(true)} />;
+}
+
+function SignIn({ onOpen }: { onOpen: () => void }) {
+  const { t, lang } = useT();
+  const L = (en: string, hi: string) => (lang === "hi" ? hi : en);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError("");
+    adminPasscode.set(code.trim());
+    try {
+      await api("/api/admin/stats", { admin: true });
+      onOpen();
+    } catch (x) {
+      adminPasscode.set("");
+      const status = x instanceof ApiError ? x.status : 0;
+      setError(status === 403 ? L("That passcode is not right.", "यह पासकोड सही नहीं है।")
+        : status === 503 ? L("Admin access has not been set up on this server.", "इस सर्वर पर एडमिन एक्सेस सेट नहीं है।")
+        : t("c.loadError"));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="mx-auto max-w-md space-y-6">
+      <header>
+        <h1 className="page-title">{t("ad.title")}</h1>
+        <p className="page-sub mt-1.5">{L("For hospital data managers. Patients do not need this page.", "अस्पताल डेटा संभालने वालों के लिए। मरीज़ों को इस पेज की ज़रूरत नहीं।")}</p>
+      </header>
+      <form className="card space-y-4" onSubmit={submit}>
+        <div>
+          <label htmlFor="ad-code" className="mb-1.5 block text-[14px] font-medium text-ink">{L("Admin passcode", "एडमिन पासकोड")}</label>
+          <input id="ad-code" type="password" autoComplete="current-password" required className="input" value={code}
+            aria-invalid={!!error} aria-describedby={error ? "ad-code-err" : undefined} onChange={(e) => setCode(e.target.value)} />
+          {error && <p id="ad-code-err" role="alert" className="mt-2 text-[14px] text-bad">{error}</p>}
+        </div>
+        <button className="btn w-full" disabled={busy || !code.trim()}>
+          <LockKeyhole size={16} aria-hidden />{busy ? L("Checking…", "जांच रहे हैं…") : L("Open admin console", "एडमिन कंसोल खोलें")}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Console({ onLock }: { onLock: () => void }) {
   const { t, lang } = useT();
   const L = (en: string, hi: string) => (lang === "hi" ? hi : en);
   const cities = useCities();
@@ -29,9 +81,12 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
 
-  const loadStats = () => api<Stats>("/api/admin/stats", { admin: true }).then((s) => { setStats(s); setErr(false); }).catch(() => setErr(true));
-  useEffect(() => { loadStats(); }, []);
-  useEffect(() => { api<Facility[]>(`/api/admin/facilities?city=${encodeURIComponent(city)}`, { admin: true }).then(setRows).catch(() => setErr(true)); }, [city]);
+  const failed = useCallback((x: unknown) => {
+    if (x instanceof ApiError && x.status === 403) onLock(); else setErr(true);
+  }, [onLock]);
+  const loadStats = useCallback(() => api<Stats>("/api/admin/stats", { admin: true }).then((s) => { setStats(s); setErr(false); }).catch(failed), [failed]);
+  useEffect(() => { loadStats(); }, [loadStats]);
+  useEffect(() => { api<Facility[]>(`/api/admin/facilities?city=${encodeURIComponent(city)}`, { admin: true }).then(setRows).catch(failed); }, [city, failed]);
 
   async function patch(id: number, body: object) {
     try {
@@ -68,6 +123,7 @@ export default function Admin() {
         <button className="btn-ghost" onClick={retrain} disabled={busy}>
           <RefreshCw size={16} aria-hidden className={busy && "animate-spin motion-reduce:animate-none" || ""} />{busy ? L("Retraining…", "ट्रेन हो रहा है…") : L("Retrain cost model", "कॉस्ट मॉडल दोबारा ट्रेन करें")}
         </button>
+        <button className="btn-ghost" onClick={onLock}><LockKeyhole size={16} aria-hidden />{L("Sign out", "साइन आउट")}</button>
         </div>
       </header>
 
@@ -131,11 +187,6 @@ export default function Admin() {
         </div>
       </section>
 
-      <p className="flex items-start gap-2 text-[12.5px] text-sub">
-        <ShieldAlert size={15} aria-hidden className="mt-0.5 shrink-0 text-warn" />
-        {L("Demo access only: requests send X-Role: admin. Replace this with real role-based authentication before deploying.",
-          "सिर्फ़ डेमो एक्सेस: अनुरोध X-Role: admin भेजते हैं। डिप्लॉय करने से पहले असली रोल-आधारित लॉगिन लगाएं।")}
-      </p>
     </div>
   );
 }
@@ -149,7 +200,7 @@ function ModelQuality({ tm, cm, L }: { tm: TriageMetrics; cm: CostMetrics; L: (e
   ];
   const maxImp = Math.max(...(cm.cost_drivers ?? []).map((d) => d.importance), 1e-9);
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid gap-6 *:min-w-0 xl:grid-cols-2">
       <section className="card" aria-labelledby="tm-h">
         <h2 id="tm-h" className="flex items-center gap-2 section-title"><BrainCircuit size={17} aria-hidden className="text-brand-700" />{L("Symptom → specialist model", "लक्षण → विशेषज्ञ मॉडल")}</h2>
         <p className="hint mt-1">{L(`TF-IDF + logistic regression, ${tm.classes} specialties, trained on ${tm.training_rows.toLocaleString("en-IN")} rows. Emergency red flags are rules that always run first.`,

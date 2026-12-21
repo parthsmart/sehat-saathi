@@ -1,6 +1,7 @@
 """Personal healthcare plans, budget tracking, reminders and a consent-gated health profile.
 
-Auth is a placeholder: the client sends X-User-Id. Replace with real auth (e.g. Supabase Auth / JWT).
+There are no accounts: each device makes a random ID and sends it as X-User-Id, so knowing the ID is what gives
+access. Replace with real auth (e.g. Supabase Auth / JWT) before real use.
 """
 
 from datetime import date, datetime, timedelta
@@ -15,7 +16,7 @@ from ..models import HealthProfile, Plan, PlanItem
 router = APIRouter(prefix="/api", tags=["planning"])
 
 
-def user_id(x_user_id: str = Header("demo-user")) -> str:
+def user_id(x_user_id: str = Header(min_length=1)) -> str:
     return x_user_id[:64]
 
 
