@@ -2,13 +2,40 @@ import { trackApi } from "./analytics";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** Random ID kept on this device, so its plans, medicines and health profile are not shared with other visitors. */
+let memoryId = "";
+function deviceId(): string {
+  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    const saved = localStorage.getItem("ss-device");
+    if (saved) return saved;
+    memoryId ||= make();
+    localStorage.setItem("ss-device", memoryId);
+  } catch { memoryId ||= make(); }
+  return memoryId;
+}
+
+/** Admin passcode, kept only until the tab closes. */
+let passcode = "";
+export const adminPasscode = {
+  get: () => { try { return sessionStorage.getItem("ss-admin") ?? passcode; } catch { return passcode; } },
+  set: (v: string) => {
+    passcode = v;
+    try { if (v) sessionStorage.setItem("ss-admin", v); else sessionStorage.removeItem("ss-admin"); } catch { /* memory only */ }
+  },
+};
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers may opt out of typing
 export async function api<T = any>(
   path: string,
   opts: { method?: string; body?: unknown; admin?: boolean } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json", "X-User-Id": "demo-user" };
-  if (opts.admin) headers["X-Role"] = "admin";
+  const headers: Record<string, string> = { "Content-Type": "application/json", "X-User-Id": deviceId() };
+  if (opts.admin) headers["X-Admin-Passcode"] = adminPasscode.get();
   const res = await fetch(`${API_URL}${path}`, {
     method: opts.method ?? (opts.body ? "POST" : "GET"),
     headers,
@@ -16,7 +43,7 @@ export async function api<T = any>(
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail ? JSON.stringify(detail.detail) : `Request failed (${res.status})`);
+    throw new ApiError(detail.detail ? JSON.stringify(detail.detail) : `Request failed (${res.status})`, res.status);
   }
   const data = await res.json();
   trackApi(path, opts.method ?? (opts.body ? "POST" : "GET"), opts.body, data);

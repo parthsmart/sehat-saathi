@@ -3,7 +3,7 @@
 The schedule endpoints are what the Android app uses for local reminder notifications:
 GET /api/medications for the schedule, POST /api/medications/{id}/doses for "Taken"/"Skip"
 (idempotent per medication + scheduled time, so offline retries are safe).
-Auth is the same X-User-Id placeholder as routers/plans.py.
+Records belong to the same per-device X-User-Id as routers/plans.py.
 """
 
 from __future__ import annotations

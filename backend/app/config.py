@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     scan_timeout: float = 45.0  # reading a photo or PDF takes longer than a text call
     cors_origins: str = "http://localhost:3000,https://localhost,capacitor://localhost,http://localhost"
     model_dir: Path = BASE_DIR / "artifacts"
+    admin_passcode: str = ""  # at least 12 characters; admin endpoints stay closed until this is set
 
     @property
     def cors_list(self) -> list[str]:
