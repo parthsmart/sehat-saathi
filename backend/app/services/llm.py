@@ -78,6 +78,13 @@ _SCRUB = [
 
 
 def scrub(text: str) -> str:
+    # Redact grouped phone and Aadhaar numbers before shorter verification codes.
+    text = re.sub(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[id]", text)
+    text = re.sub(r"(?<!\d)(?:\+?91[ -]?)?[6-9](?:[ -]?\d){9}(?![ -]?\d)", "[phone]", text)
+    text = re.sub(r"(?i)((?:\botp\b|\bpin\b|one[ -]time (?:password|code)|ओटीपी|पिन)[^\d\n]{0,16})"
+                  r"\d(?:[ -]?\d){3,7}(?!\d)", r"\1[code]", text)
+    text = re.sub(r"(?i)(?<!\d)\d{4,8}(?=\s*(?:(?:is|है|hai) (?:your |आपका )?)?(?:otp\b|pin\b|ओटीपी|पिन))",
+                  "[code]", text)
     for rx, repl in _SCRUB:
         text = rx.sub(repl, text)
     return text
