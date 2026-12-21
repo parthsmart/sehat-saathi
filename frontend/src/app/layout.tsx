@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Devanagari } from "next/font/google";
+import { Baloo_2, Mukta } from "next/font/google";
 import "./globals.css";
 import "leaflet/dist/leaflet.css";
 import { LangProvider } from "@/lib/i18n";
 import AppShell from "@/components/AppShell";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
-const deva = Noto_Sans_Devanagari({ variable: "--font-deva", subsets: ["devanagari"], weight: ["400", "500", "600", "700"], display: "swap" });
+// Headings: Baloo 2 (Ek Type, Mumbai), rounded and friendly, Latin + Devanagari in one family.
+// Body: Mukta, also both scripts. next/font self-hosts both, so they work offline and in the APK WebView.
+const head = Baloo_2({ variable: "--font-head", subsets: ["latin", "devanagari"], weight: ["500", "600", "700", "800"], display: "swap" });
+const body = Mukta({ variable: "--font-body", subsets: ["latin", "devanagari"], weight: ["400", "500", "600", "700"], display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Sehat Saathi: Clarity for every healthcare decision", template: "%s · Sehat Saathi" },
@@ -18,13 +20,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0F766E",
+  themeColor: "#2A4FE0",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${deva.variable} antialiased`}>
+      <body className={`${head.variable} ${body.variable} antialiased`}>
         <LangProvider>
           <AppShell>{children}</AppShell>
         </LangProvider>

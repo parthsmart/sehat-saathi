@@ -1,0 +1,56 @@
+/* Landing page. The 3D world is fixed behind; each section pins its text for half a screen, then scrolls on. */
+.lp { --haze: #eaf0fc; --edge: max(1.25rem, calc((100vw - 1240px) / 2)); position: relative; background: var(--haze); color: var(--color-body); }
+.lp-stage { position: fixed; inset: 0; background: linear-gradient(#dbe7fd, var(--haze) 42%); }
+.lp-canvas, .lp-poster { position: absolute; inset: 0; }
+.lp-canvas { opacity: 0; transition: opacity 500ms var(--ease-out); }
+.lp-canvas[data-on] { opacity: 1; }
+.lp-poster { background: url("/landing/town-phone.webp") center top / cover no-repeat; transition: opacity 500ms var(--ease-out) 300ms; }
+.lp-poster[data-off] { opacity: 0; }
+
+.lp-head { position: fixed; z-index: 20; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: calc(0.75rem + env(safe-area-inset-top)) var(--edge) 0.75rem; }
+.lp-name { font-family: var(--ui-head); font-weight: 700; font-size: 1.25rem; color: var(--color-ink); }
+
+.lp-sec { position: relative; height: 150vh; height: 150svh; }
+.lp-last { height: 100vh; height: 100svh; }
+.lp-text { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: flex-end; pointer-events: none; }
+.lp-in { pointer-events: auto; width: 100%; background: #fff; border-radius: 1.5rem 1.5rem 0 0; padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
+.lp h1, .lp h2 { font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; }
+.lp h1 { font-size: clamp(1.85rem, 1.2rem + 3vw, 2.3rem); }
+.lp h2 { font-size: clamp(1.6rem, 1.1rem + 2.4vw, 2rem); }
+.lp p { margin-top: 0.75rem; font-size: 1.0625rem; line-height: 1.55; text-wrap: pretty; }
+.lp p.lp-note { font-size: 0.9375rem; color: var(--color-sub); }
+.lp-note a { color: var(--color-brand-700); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.lp-note a:hover { text-decoration-thickness: 2px; }
+.lp-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 1.25rem; }
+.lp-cta svg { transition: transform 180ms var(--ease-out); }
+.lp-cta:hover svg { transform: translateX(3px); }
+:lang(hi) .lp h1, :lang(hi) .lp h2 { line-height: 1.36; letter-spacing: 0; }
+:lang(hi) .lp p { line-height: 1.7; }
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .lp-in { padding: 2rem var(--edge); }
+  .lp p { max-width: 60ch; }
+}
+@media (max-width: 639px) { .lp-actions > * { flex: 1 1 auto; } }
+
+@media (min-width: 1024px) {
+  .lp { --edge: max(3rem, calc((100vw - 1240px) / 2)); }
+  .lp-poster { background-image: url("/landing/town.webp"); background-position: center; }
+  /* A soft wash keeps the text readable without putting it in a box. */
+  .lp-stage::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 57%; background: linear-gradient(90deg, var(--haze) 45%, rgb(234 240 252 / 0.84) 70%, rgb(234 240 252 / 0)); }
+  .lp-head { padding-top: 1.25rem; }
+  .lp-text { align-items: center; padding-left: var(--edge); }
+  .lp-in { width: min(30rem, 37vw); background: none; border-radius: 0; padding: 0; }
+  .lp h1 { font-size: clamp(2.75rem, 3.7vw, 3.5rem); line-height: 1.06; }
+  .lp h2 { font-size: clamp(2.25rem, 3vw, 2.75rem); }
+  .lp p { margin-top: 1.125rem; font-size: 1.1875rem; }
+  .lp p.lp-note { font-size: 1rem; }
+  .lp-actions { margin-top: 1.75rem; }
+  :lang(hi) .lp h1 { font-size: clamp(2.4rem, 3.2vw, 3rem); }
+}
+/* Short screens, such as a phone held sideways. */
+@media (max-height: 520px) and (max-width: 1023px) {
+  .lp-in { width: 58%; padding: 1rem 1.25rem; border-radius: 0 1.25rem 0 0; }
+  .lp p { font-size: 0.9375rem; margin-top: 0.4rem; }
+}
+@media (prefers-reduced-motion: reduce) { .lp-canvas, .lp-poster, .lp-cta svg { transition: none; } }

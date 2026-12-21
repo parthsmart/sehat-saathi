@@ -206,12 +206,15 @@ export function VoiceButton({ onText, lang }: { onText: (t: string) => void; lan
 }
 
 /* ---------- Language switch ---------- */
-export function LangSwitch({ compact = false }: { compact?: boolean }) {
+export function LangSwitch({ compact = false, dark = false }: { compact?: boolean; dark?: boolean }) {
   const { lang, setLang, t } = useT();
+  const btn = dark
+    ? "min-h-9 rounded-lg px-2 text-[14px] font-medium text-[#c5cde6] transition-colors hover:text-white aria-pressed:bg-white aria-pressed:font-semibold aria-pressed:text-brand-950"
+    : "seg-btn min-h-9";
   return (
-    <div role="group" aria-label={t("nav.language")} className={`seg grid-cols-2 ${compact ? "w-[92px]" : "w-full"}`}>
-      <button type="button" className="seg-btn min-h-9" aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">EN</button>
-      <button type="button" className="seg-btn min-h-9" aria-pressed={lang === "hi"} onClick={() => setLang("hi")} lang="hi">हिं</button>
+    <div role="group" aria-label={t("nav.language")} className={`${dark ? "grid gap-1 rounded-xl bg-white/[0.08] p-1" : "seg"} grid-cols-2 ${compact ? "w-[92px]" : "w-full"}`}>
+      <button type="button" className={btn} aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">{compact ? "EN" : "English"}</button>
+      <button type="button" className={btn} aria-pressed={lang === "hi"} onClick={() => setLang("hi")} lang="hi">{compact ? "हिं" : "हिंदी"}</button>
     </div>
   );
 }

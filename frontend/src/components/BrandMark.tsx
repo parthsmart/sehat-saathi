@@ -1,5 +1,5 @@
 /** Brand mark: a location pin carrying a medical cross, i.e. care plus guidance.
- *  `tile` draws it on a teal tile (app icon); `mono` uses currentColor only. */
+ *  `tile` draws it on a night-blue tile (app icon); `mono` uses currentColor only. */
 export default function BrandMark({ size = 32, variant = "tile", className = "" }: {
   size?: number; variant?: "tile" | "mono"; className?: string;
 }) {
@@ -9,9 +9,9 @@ export default function BrandMark({ size = 32, variant = "tile", className = "" 
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className={className}>
       {variant === "tile" ? (
         <>
-          <rect width="32" height="32" rx="9" fill="#0F766E" />
+          <rect width="32" height="32" rx="9" fill="#1F3BA3" />
           <path d={pin} fill="#fff" />
-          <path d={cross} fill="#0F766E" />
+          <path d={cross} fill="#F2A93B" />
         </>
       ) : (
         <path d={pin + cross} fill="currentColor" fillRule="evenodd" />

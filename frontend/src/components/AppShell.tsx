@@ -4,41 +4,40 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bot, Calculator, ChevronsLeft, ChevronsRight, ClipboardList, FileSearch, FileText, Home, LayoutGrid,
-  MapPin, Phone, Pill, Route, Scale, Settings2, UserRound, type LucideIcon,
+  MapPin, Phone, Pill, Route, Scale, Settings2, ShieldCheck, UserRound, type LucideIcon,
 } from "lucide-react";
 import BrandMark from "./BrandMark";
 import { LangSwitch, Sheet } from "./ui";
 import { useT, type TKey } from "@/lib/i18n";
 
 type Item = { href: string; key: TKey; icon: LucideIcon };
-const GROUPS: { key: TKey; items: Item[] }[] = [
-  { key: "nav.main", items: [
-    { href: "/", key: "nav.home", icon: Home },
+// Six things people come for, then the rest. Admin lives in a small link, not in the patient menu.
+const GROUPS: { key: TKey | null; items: Item[] }[] = [
+  { key: null, items: [
+    { href: "/home", key: "nav.home", icon: Home },
     { href: "/assistant", key: "nav.assistant", icon: Bot },
     { href: "/discover", key: "nav.discover", icon: MapPin },
     { href: "/estimate", key: "nav.estimate", icon: Calculator },
-  ] },
-  { key: "nav.planning", items: [
     { href: "/journey", key: "nav.journey", icon: Route },
-    { href: "/compare", key: "nav.compare", icon: Scale },
-    { href: "/quote", key: "nav.quote", icon: FileSearch },
     { href: "/plans", key: "nav.plans", icon: ClipboardList },
-    { href: "/medicines", key: "nav.medicines", icon: Pill },
   ] },
   { key: "nav.tools", items: [
+    { href: "/schemes", key: "nav.schemes", icon: ShieldCheck },
+    { href: "/quote", key: "nav.quote", icon: FileSearch },
+    { href: "/compare", key: "nav.compare", icon: Scale },
+    { href: "/medicines", key: "nav.medicines", icon: Pill },
     { href: "/reports", key: "nav.reports", icon: FileText },
     { href: "/profile", key: "nav.profile", icon: UserRound },
-    { href: "/admin", key: "nav.admin", icon: Settings2 },
   ] },
 ];
 const BOTTOM: Item[] = [
-  { href: "/", key: "nav.home", icon: Home },
+  { href: "/home", key: "nav.home", icon: Home },
   { href: "/discover", key: "nav.discoverShort", icon: MapPin },
   { href: "/assistant", key: "nav.assistantShort", icon: Bot },
   { href: "/journey", key: "nav.journeyShort", icon: Route },
 ];
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const isActive = (path: string, href: string) => (path.startsWith(href) || (href === "/home" && path === "/"));
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -56,6 +55,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const bottomHrefs = new Set(BOTTOM.map((b) => b.href));
   const moreActive = !BOTTOM.some((b) => isActive(path, b.href));
 
+  // The landing page has its own header and no app menu. In the Android build "/" is the app home.
+  if (path === "/" && process.env.NEXT_PUBLIC_ANDROID !== "1") return <>{children}</>;
+
   return (
     <div className="min-h-dvh lg:flex">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[1400] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:shadow-raised">
@@ -65,31 +67,31 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside aria-label="Primary"
         className={`sticky top-0 z-[1100] hidden h-dvh shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-200 lg:flex ${collapsed ? "w-[76px]" : "w-[var(--sidebar-w)]"}`}>
-        <Link href="/" className={`flex items-center gap-2.5 px-5 pb-4 pt-5 ${collapsed ? "justify-center px-0" : ""}`} aria-label="Sehat Saathi home">
+        <Link href="/home" className={`flex items-center gap-2.5 px-5 pb-3 pt-5 ${collapsed ? "justify-center px-0" : ""}`} aria-label="Sehat Saathi home">
           <BrandMark size={34} />
           {!collapsed && (
             <span className="leading-tight">
-              <span className="block text-[16px] font-bold tracking-tight text-ink">Sehat Saathi</span>
-              <span className="block text-[11.5px] text-muted">Clarity for every healthcare decision.</span>
+              <span className="block font-[family-name:var(--font-head)] text-[19px] font-extrabold leading-none tracking-tight text-ink">Sehat Saathi</span>
+              <span className="block text-[12px] text-muted" lang="hi">सेहत साथी</span>
             </span>
           )}
         </Link>
 
         <nav className="flex-1 overflow-y-auto px-3 pb-3">
           {GROUPS.map((g) => (
-            <div key={g.key} className="mt-3 first:mt-1">
-              {!collapsed ? (
-                <p className="px-3 pb-1.5 text-[12px] font-medium text-muted">{t(g.key)}</p>
-              ) : <div className="mx-auto mb-2 h-px w-8 bg-line" aria-hidden />}
+            <div key={g.key ?? "main"} className="mt-6 first:mt-1">
+              {g.key && (!collapsed ? (
+                <p className="px-3 pb-1.5 text-[12.5px] font-medium text-muted">{t(g.key)}</p>
+              ) : <div className="mx-auto mb-2 h-px w-8 bg-line" aria-hidden />)}
               <ul className="space-y-0.5">
                 {g.items.map((it) => {
                   const active = isActive(path, it.href);
                   return (
                     <li key={it.href}>
                       <Link href={it.href} aria-current={active ? "page" : undefined} title={collapsed ? t(it.key) : undefined}
-                        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[14.5px] transition-colors ${collapsed ? "justify-center px-0" : ""} ${active
-                          ? "bg-brand-50 font-semibold text-brand-800" : "text-body hover:bg-surface-2 hover:text-ink"}`}>
-                        <it.icon size={19} strokeWidth={active ? 2.25 : 1.9} aria-hidden className={active ? "text-brand-700" : "text-sub"} />
+                        className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-[14.5px] transition-colors ${collapsed ? "justify-center px-0" : ""} ${active
+                          ? "bg-brand-50 font-semibold text-brand-800" : "font-medium text-body hover:bg-surface-2 hover:text-ink"}`}>
+                        <it.icon size={19} strokeWidth={active ? 2.2 : 1.8} aria-hidden className={active ? "text-brand-600" : "text-muted"} />
                         {!collapsed && <span className="truncate">{t(it.key)}</span>}
                         {collapsed && <span className="sr-only">{t(it.key)}</span>}
                       </Link>
@@ -102,13 +104,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="space-y-2 border-t border-line p-3">
-          <a href="tel:108" className={`flex min-h-11 items-center gap-2.5 rounded-xl bg-bad-bg px-3 text-[14px] font-semibold text-bad hover:bg-red-100 ${collapsed ? "justify-center px-0" : ""}`}
+          <a href="tel:108" className={`flex min-h-11 items-center gap-2.5 rounded-xl bg-bad-bg px-3 text-[14.5px] font-semibold text-bad hover:bg-[#fbe0de] ${collapsed ? "justify-center px-0" : ""}`}
             aria-label={t("nav.emergencyCall")} title={collapsed ? t("nav.emergencyCall") : undefined}>
             <Phone size={18} aria-hidden />
             {!collapsed && <span>{t("nav.emergency")} · 108 / 112</span>}
           </a>
           {!collapsed && <LangSwitch />}
-          <button type="button" onClick={toggle} className={`flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-[13px] text-sub hover:bg-surface-2 ${collapsed ? "justify-center px-0" : ""}`}
+          {!collapsed && (
+            <Link href="/admin" className="block px-3 pt-1 text-[12.5px] text-muted underline-offset-4 hover:text-ink hover:underline">{t("nav.admin")}</Link>
+          )}
+          <button type="button" onClick={toggle} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-[13px] text-muted hover:bg-surface-2 hover:text-ink ${collapsed ? "justify-center px-0" : ""}`}
             aria-label={collapsed ? t("nav.expand") : t("nav.collapse")} aria-expanded={!collapsed}>
             {collapsed ? <ChevronsRight size={18} aria-hidden /> : <><ChevronsLeft size={18} aria-hidden />{t("nav.collapse")}</>}
           </button>
@@ -119,9 +124,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile / tablet header */}
         <header className="sticky top-0 z-[1100] border-b border-line bg-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
           <div className="flex h-14 items-center gap-2 px-4">
-            <Link href="/" className="flex items-center gap-2" aria-label="Sehat Saathi home">
+            <Link href="/home" className="flex items-center gap-2" aria-label="Sehat Saathi home">
               <BrandMark size={30} />
-              <span className="text-[16px] font-bold tracking-tight text-ink">Sehat Saathi</span>
+              <span className="font-[family-name:var(--font-head)] text-[19px] font-extrabold tracking-tight text-ink">Sehat Saathi</span>
             </Link>
             <div className="ml-auto flex items-center gap-2">
               <LangSwitch compact />
@@ -133,10 +138,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+        <main id="main" className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
           {children}
         </main>
-        <footer className="mx-auto hidden w-full max-w-[1200px] px-8 pb-8 text-[12.5px] text-muted lg:block">
+        <footer className={`mx-auto w-full max-w-[1180px] px-8 pb-8 text-[12.5px] text-muted ${path.startsWith("/assistant") ? "hidden" : "hidden lg:block"}`}>
           {t("footer.disclaimer")} {t("nav.emergencyCall")}.
         </footer>
       </div>
@@ -172,7 +177,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <Sheet open={more} onClose={() => setMore(false)} title={t("nav.more")}>
         <ul className="grid grid-cols-1 gap-1 pb-2">
-          {GROUPS.flatMap((g) => g.items).filter((it) => !bottomHrefs.has(it.href)).map((it) => {
+          {[...GROUPS.flatMap((g) => g.items), { href: "/admin", key: "nav.admin" as TKey, icon: Settings2 }].filter((it) => !bottomHrefs.has(it.href)).map((it) => {
             const active = isActive(path, it.href);
             return (
               <li key={it.href}>

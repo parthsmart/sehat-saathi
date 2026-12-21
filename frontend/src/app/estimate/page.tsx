@@ -1,13 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, Info, Route, Scale } from "lucide-react";
+import { ChevronDown, Info, Lightbulb, Route, Scale, Wallet } from "lucide-react";
 import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
 import { useCities, useProcedures } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { ConfidenceTag, ErrorState, Skeleton } from "@/components/ui";
 import { PmjayCard, type Pmjay } from "@/components/PmjayCard";
+import { PriceLabel } from "@/components/PriceLabel";
 
+type Opt = { value: string | number | boolean; label: string; label_hi: string; typical: number; difference: number; current: boolean };
+type Factor = { factor: "hospital_category" | "room" | "nabh" | "city_tier"; label: string; label_hi: string; spread: number; options: Opt[] };
+type Drivers = {
+  current_typical: number; factors: Factor[];
+  savings_tips: { factor: string; change_to: unknown; saving: number; text: string; text_hi: string }[];
+  note?: string; note_hi?: string;
+};
+type Buffer = { amount: number; plan_for: number; text: string; text_hi: string };
 type Est = {
   procedure: { code: string; name: string; name_hi: string; specialty: string; typical_stay_days: number };
   estimate: { low: number; typical: number; high: number };
@@ -17,9 +26,24 @@ type Est = {
   additional_expenses: { item: string; amount: number; likelihood: string }[];
   cghs?: { city: string; code: string; name: string; non_nabh: number; nabh: number; url: string; date: string } | null;
   pmjay: Pmjay | null;
+  cost_drivers?: Drivers | null;
+  buffer?: Buffer | null;
   data_source: { label: string; model: string; model_metrics: { median_mape: number; interval_coverage_p10_p90: number } };
 };
-type Cats = { by_category: { hospital_category: string; low: number; typical: number; high: number }[] };
+
+/** An inline picker that reads as part of the sentence. Native select keeps phone pickers and screen readers. */
+function Pick({ id, label, value, onChange, children }: { id: string; label: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
+  return (
+    <span className="relative inline-flex max-w-full align-baseline">
+      <label htmlFor={id} className="sr-only">{label}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
+        className="max-w-full cursor-pointer appearance-none truncate rounded-lg border-b-2 border-brand-300 bg-brand-50 py-0 pl-2 pr-7 font-semibold text-brand-800 outline-none transition-colors [field-sizing:content] hover:border-brand-600 hover:bg-brand-100 focus-visible:ring-4 focus-visible:ring-brand-100">
+        {children}
+      </select>
+      <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-brand-600" />
+    </span>
+  );
+}
 
 export default function Estimate() {
   const { t, lang } = useT();
@@ -30,209 +54,234 @@ export default function Estimate() {
     nabh: false, age_band: "41-60", comorbid: false,
   });
   const [res, setRes] = useState<Est | null>(null);
-  const [cats, setCats] = useState<Cats | null>(null);
   const [err, setErr] = useState(false);
   const [busy, setBusy] = useState(false);
   const reqId = useRef(0);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const city = params.get("city");
-    if (code) setForm((f) => ({ ...f, procedure_code: code, city: city || f.city }));
+    const q = new URLSearchParams(window.location.search);
+    const code = q.get("code"), city = q.get("city");
+    if (code || city) setForm((f) => ({ ...f, ...(code ? { procedure_code: code } : {}), ...(city ? { city } : {}) }));
   }, []);
 
   async function run() {
     const id = ++reqId.current;
     setErr(false); setBusy(true);
     try {
-      const [e, c] = await Promise.all([
-        api<Est>("/api/estimate", { body: form }),
-        api<Cats>("/api/estimate/compare-categories", { body: form }),
-      ]);
-      if (id !== reqId.current) return;
-      setRes(e); setCats(c);
+      const e = await api<Est>("/api/estimate", { body: form });
+      if (id === reqId.current) setRes(e);
     } catch { if (id === reqId.current) setErr(true); } finally { if (id === reqId.current) setBusy(false); }
   }
   useEffect(() => { if (procs.length) run(); }, [procs.length, form]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
-  const maxCat = cats ? Math.max(...cats.by_category.map((c) => c.high)) : 1;
-  const groups: [string, TKey][] = [["consultation", "p.kind.consultation"], ["diagnostic", "p.kind.test"], ["procedure", "p.kind.procedure"], ["therapy", "p.kind.other"], ["surgery", "p.kind.procedure"]];
+  const groups = ["consultation", "diagnostic", "procedure", "therapy", "surgery"];
+  const dayCare = res ? res.procedure.typical_stay_days === 0 : false;
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="page-title">{t("e.title")}</h1>
-        <p className="page-sub mt-1.5">{t("e.sub")}</p>
+    <div className="space-y-8">
+      {/* The question, as one sentence. Each underlined part is a picker. */}
+      <header className="max-w-[900px]">
+        <h1 className="sr-only">{t("e.title")}</h1>
+        <p className="font-[family-name:var(--font-head)] text-[24px] font-medium leading-[1.6] text-ink sm:text-[30px]">
+          {t("e.s1")}{" "}
+          <Pick id="e-proc" label={t("e.treatment")} value={form.procedure_code} onChange={(v) => set("procedure_code", v)}>
+            {groups.map((cat) => (
+              <optgroup key={cat} label={cat[0].toUpperCase() + cat.slice(1)}>
+                {procs.filter((p) => p.category === cat).map((p) => <option key={p.code} value={p.code}>{pick(lang, p.name, p.name_hi)}</option>)}
+              </optgroup>
+            ))}
+          </Pick>{" "}
+          {t("e.s2")}{" "}
+          <Pick id="e-city" label={t("e.city")} value={form.city} onChange={(v) => set("city", v)}>
+            {cities.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+          </Pick>{" "}
+          {t("e.s3")}{" "}
+          <Pick id="e-cat" label={t("e.hospital")} value={form.hospital_category} onChange={(v) => set("hospital_category", v)}>
+            {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{t(`c.cat.${c.value}` as TKey)}</option>)}
+          </Pick>{" "}
+          {t("e.s4")}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-sub">
+          <span>{t("e.patient")}</span>
+          <label htmlFor="e-age" className="sr-only">{t("e.age")}</label>
+          <select id="e-age" value={form.age_band} onChange={(e) => set("age_band", e.target.value)}
+            className="min-h-9 cursor-pointer rounded-full border border-line bg-surface px-3 text-[14px] text-ink hover:border-line-strong">
+            {["0-17", "18-40", "41-60", "60+"].map((a) => <option key={a} value={a}>{t("e.ageOpt", { a })}</option>)}
+          </select>
+          <button type="button" aria-pressed={form.comorbid} onClick={() => set("comorbid", !form.comorbid)}
+            className={`min-h-9 rounded-full border px-3 text-[14px] transition-colors ${form.comorbid ? "border-brand-300 bg-brand-50 font-medium text-brand-800" : "border-line bg-surface text-ink hover:border-line-strong"}`}>
+            {t("e.comorbidShort")}
+          </button>
+          {/* Room and NABH normally live in the price-drivers card; keep them reachable if the server sends none. */}
+          {res && !res.cost_drivers?.factors?.length && <>
+            <label htmlFor="e-room" className="sr-only">{t("e.room")}</label>
+            <select id="e-room" value={form.room} onChange={(e) => set("room", e.target.value)}
+              className="min-h-9 cursor-pointer rounded-full border border-line bg-surface px-3 text-[14px] text-ink hover:border-line-strong">
+              {ROOMS.map((r) => <option key={r.value} value={r.value}>{t(`c.room.${r.value}` as TKey)}</option>)}
+            </select>
+            <button type="button" aria-pressed={form.nabh} onClick={() => set("nabh", !form.nabh)}
+              className={`min-h-9 rounded-full border px-3 text-[14px] transition-colors ${form.nabh ? "border-brand-300 bg-brand-50 font-medium text-brand-800" : "border-line bg-surface text-ink hover:border-line-strong"}`}>
+              {t("e.nabh")}
+            </button>
+          </>}
+        </div>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <form className="card h-fit space-y-4" onSubmit={(e) => { e.preventDefault(); run(); }}>
-          <div>
-            <label className="label" htmlFor="e-proc">{t("e.treatment")}</label>
-            <select id="e-proc" className="input mt-1.5" value={form.procedure_code} onChange={(e) => set("procedure_code", e.target.value)}>
-              {groups.map(([cat]) => (
-                <optgroup key={cat} label={cat[0].toUpperCase() + cat.slice(1)}>
-                  {procs.filter((p) => p.category === cat).map((p) => <option key={p.code} value={p.code}>{pick(lang, p.name, p.name_hi)}</option>)}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="e-city">{t("e.city")}</label>
-            <select id="e-city" className="input mt-1.5" value={form.city} onChange={(e) => set("city", e.target.value)}>
-              {cities.map((c) => <option key={c.name} value={c.name}>{c.name} (Tier {c.tier})</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="e-cat">{t("e.hospital")}</label>
-            <select id="e-cat" className="input mt-1.5" value={form.hospital_category} onChange={(e) => set("hospital_category", e.target.value)}>
-              {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{t(`c.cat.${c.value}` as TKey)}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label" htmlFor="e-room">{t("e.room")}</label>
-              <select id="e-room" className="input mt-1.5" value={form.room} onChange={(e) => set("room", e.target.value)}>
-                {ROOMS.map((r) => <option key={r.value} value={r.value}>{t(`c.room.${r.value}` as TKey)}</option>)}
-              </select>
+
+      {err && <ErrorState onRetry={run} />}
+      {!res && !err && (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-10 w-1/2" /><Skeleton className="h-16 w-full" /></div>
+          <div className="card space-y-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24 w-full" /></div>
+        </div>
+      )}
+
+      {res && (
+        <div className={`grid items-start gap-6 transition-opacity lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${busy ? "opacity-70" : ""}`} aria-live="polite" aria-busy={busy}>
+          {/* Left: the answer. */}
+          <div className="min-w-0 space-y-4">
+            <PriceLabel
+              head={<span>{res.procedure.specialty}{res.procedure.typical_stay_days > 0 ? ` · ${t("e.stay", { n: res.procedure.typical_stay_days })}` : ""}</span>}
+              title={pick(lang, res.procedure.name, res.procedure.name_hi)}
+              sub={`${t(`c.cat.${form.hospital_category}` as TKey)} · ${form.city}`}
+              typicalLabel={t("e.typicalShort")}
+              aside={<span title={t("e.confHelp", { n: res.confidence.training_samples })}><ConfidenceTag level={res.confidence.level} /></span>}
+              low={res.estimate.low} typical={res.estimate.typical} high={res.estimate.high}
+              foot={res.buffer ? (
+                <p className="flex items-start gap-2 text-body"><Wallet size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-600" />
+                  <span>{pick(lang, res.buffer.text, res.buffer.text_hi)}</span></p>
+              ) : (
+                <p>{t("e.withExtras")}: <b className="num text-ink">{inr(res.total_with_likely_extras.low)} – {inr(res.total_with_likely_extras.high)}</b></p>
+              )} />
+            <p className="px-1 text-[13px] leading-relaxed text-sub">{t("e.rangeHelp")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/journey?code=${form.procedure_code}&city=${form.city}`} className="btn"><Route size={17} aria-hidden />{t("e.plan")}</Link>
+              <Link href={`/compare?code=${form.procedure_code}&city=${form.city}`} className="btn-ghost"><Scale size={17} aria-hidden />{t("e.compare")}</Link>
             </div>
-            <div>
-              <label className="label" htmlFor="e-age">{t("e.age")}</label>
-              <select id="e-age" className="input mt-1.5" value={form.age_band} onChange={(e) => set("age_band", e.target.value)}>
-                {["0-17", "18-40", "41-60", "60+"].map((a) => <option key={a}>{a}</option>)}
-              </select>
-            </div>
-          </div>
-          <label className="flex min-h-11 items-center gap-3 text-[14px] text-body"><input type="checkbox" checked={form.nabh} onChange={(e) => set("nabh", e.target.checked)} />{t("e.nabh")}</label>
-          <label className="flex min-h-11 items-center gap-3 text-[14px] text-body"><input type="checkbox" checked={form.comorbid} onChange={(e) => set("comorbid", e.target.checked)} />{t("e.comorbid")}</label>
-        </form>
-
-        <div className="min-w-0 space-y-6" aria-live="polite" aria-busy={busy}>
-          {err && <ErrorState onRetry={run} />}
-          {!res && !err && <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-10 w-1/2" /><Skeleton className="h-16 w-full" /></div>}
-          {res && (
-            <>
-              <section className={`card transition-opacity ${busy ? "opacity-70" : ""}`} aria-labelledby="est-h">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-sub">{res.procedure.specialty}</p>
-                    <h2 id="est-h" className="text-[20px] font-semibold">{pick(lang, res.procedure.name, res.procedure.name_hi)}</h2>
-                  </div>
-                  <span title={t("e.confHelp", { n: res.confidence.training_samples })}><ConfidenceTag level={res.confidence.level} /></span>
-                </div>
-
-                <p className="mt-5 text-[13px] text-sub">{t("e.typical")}</p>
-                <p className="money-xl num">{inr(res.estimate.typical)}</p>
-                <RangeBar low={res.estimate.low} typical={res.estimate.typical} high={res.estimate.high} />
-                <p className="hint mt-3">{t("e.rangeHelp")}</p>
-
-                <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-[14px] sm:grid-cols-2">
-                  <div><dt className="text-sub">{t("e.withExtras")}</dt><dd className="num font-semibold text-ink">{inr(res.total_with_likely_extras.low)} – {inr(res.total_with_likely_extras.high)}</dd></div>
-                  {res.procedure.typical_stay_days > 0 && <div><dt className="sr-only">{t("c.days")}</dt><dd className="font-semibold text-ink">{t("e.stay", { n: res.procedure.typical_stay_days })}</dd></div>}
-                </dl>
-                <p className="hint mt-3">{t("e.confHelp", { n: res.confidence.training_samples })}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={`/journey?code=${form.procedure_code}&city=${form.city}`} className="btn"><Route size={17} aria-hidden />{t("e.plan")}</Link>
-                  <Link href={`/compare?code=${form.procedure_code}&city=${form.city}`} className="btn-ghost"><Scale size={17} aria-hidden />{t("e.compare")}</Link>
-                </div>
+            {res.cghs && (
+              <section className="card p-4 text-[14px]">
+                <h2 className="text-[15px] font-semibold text-ink">{lang === "hi" ? "CGHS की सरकारी दर" : "Official CGHS rate"} · {res.cghs.city}</h2>
+                <p className="num mt-1 text-body">{lang === "hi" ? "NABH अस्पताल" : "NABH hospital"} <b className="text-ink">{inr(res.cghs.nabh)}</b> · {lang === "hi" ? "बिना NABH" : "Non-NABH"} <b className="text-ink">{inr(res.cghs.non_nabh)}</b></p>
+                <a className="mt-1 inline-block text-[13px] text-brand-700 underline underline-offset-2" href={res.cghs.url} target="_blank" rel="noreferrer">{res.cghs.code} {res.cghs.name} ({res.cghs.date})</a>
               </section>
+            )}
+            {res.pmjay && <PmjayCard p={res.pmjay} compareTo={["private", "corporate"].includes(form.hospital_category) ? res.estimate.typical : undefined} />}
+          </div>
 
-              {res.cghs && (
-                <section className="rounded-xl border p-4 text-sm">
-                  <h3 className="font-semibold">CGHS · {res.cghs.city} · {res.cghs.code} {res.cghs.name}</h3>
-                  <p>Non-NABH {inr(res.cghs.non_nabh)} · NABH {inr(res.cghs.nabh)}</p>
-                  <a className="underline" href={res.cghs.url} target="_blank" rel="noreferrer">
-                    {lang === "hi" ? "सरकारी संदर्भ दरें" : "Official reference rates"} ({res.cghs.date})
-                  </a>
-                </section>
-              )}
-              {res.pmjay && <PmjayCard p={res.pmjay} compareTo={["private", "corporate"].includes(form.hospital_category) ? res.estimate.typical : undefined} />}
+          {/* Right: what moves the number. Tapping an option changes the estimate. */}
+          {res.cost_drivers?.factors?.length ? (
+            <Drivers d={res.cost_drivers} set={set} dayCare={dayCare} />
+          ) : null}
 
-              <div className="grid gap-6 md:grid-cols-2">
-                <section className="card">
-                  <h3 className="section-title">{t("e.breakdown")}</h3>
-                  <ul className="mt-3 space-y-3 text-[14px]">
-                    {res.breakdown.map((b) => (
-                      <li key={b.head}>
-                        <div className="flex justify-between gap-3"><span className="text-body">{b.head}</span><span className="num font-medium text-ink">{inr(b.amount)}</span></div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line"><div className="bar-fill h-full rounded-full bg-brand-600" style={{ width: `${b.share * 100}%` }} /></div>
+          {/* Below: the detail, for people who want it. */}
+          <section className="card lg:col-span-2" aria-labelledby="bd-h">
+            <div className="grid gap-8 md:grid-cols-2">
+              <div>
+                <h2 id="bd-h" className="text-[17px] font-semibold">{t("e.breakdown")}</h2>
+                <ul className="mt-3 space-y-3 text-[14px]">
+                  {res.breakdown.map((b) => (
+                    <li key={b.head}>
+                      <div className="flex justify-between gap-3"><span className="text-body">{b.head}</span><span className="num font-medium text-ink">{inr(b.amount)}</span></div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="bar-fill h-full rounded-full bg-brand-500" style={{ width: `${b.share * 100}%` }} /></div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h2 className="text-[17px] font-semibold">{t("e.extras")}</h2>
+                {res.additional_expenses.length === 0 ? <p className="mt-2 text-[14px] text-sub">{t("e.noExtras")}</p> : (
+                  <ul className="mt-2 divide-y divide-line text-[14px]">
+                    {res.additional_expenses.map((x) => (
+                      <li key={x.item} className="flex items-center justify-between gap-3 py-2.5">
+                        <span className="text-body">{x.item}
+                          <span className={`ml-2 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${x.likelihood === "likely" ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
+                            {x.likelihood === "likely" || x.likelihood === "possible" ? t(`e.likelihood.${x.likelihood}` as TKey) : x.likelihood}
+                          </span>
+                        </span>
+                        <span className="num shrink-0 font-medium text-ink">{inr(x.amount)}</span>
                       </li>
                     ))}
                   </ul>
-                </section>
-                <section className="card">
-                  <h3 className="section-title">{t("e.extras")}</h3>
-                  {res.additional_expenses.length === 0 ? <p className="mt-2 text-[14px] text-sub">{t("e.noExtras")}</p> : (
-                    <ul className="mt-2 divide-y divide-line text-[14px]">
-                      {res.additional_expenses.map((x) => (
-                        <li key={x.item} className="flex items-center justify-between gap-3 py-2.5">
-                          <span className="text-body">{x.item}
-                            <span className={`ml-2 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${x.likelihood === "likely" ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
-                              {x.likelihood === "likely" || x.likelihood === "possible" ? t(`e.likelihood.${x.likelihood}` as TKey) : x.likelihood}
-                            </span>
-                          </span>
-                          <span className="num shrink-0 font-medium text-ink">{inr(x.amount)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
+                )}
               </div>
-
-              {cats && (
-                <section className="card">
-                  <h3 className="section-title">{t("e.byType")}</h3>
-                  <div className="mt-4 space-y-4 text-[14px]">
-                    {cats.by_category.map((c) => (
-                      <div key={c.hospital_category} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[170px_minmax(0,1fr)_96px]">
-                        <span className={`${c.hospital_category === form.hospital_category ? "font-semibold text-ink" : "text-body"}`}>{t(`c.cat.${c.hospital_category}` as TKey)}</span>
-                        <span className="num text-right font-semibold text-ink sm:order-3">{inr(c.typical)}</span>
-                        <div className="relative col-span-2 h-2.5 rounded-full bg-line sm:col-span-1" aria-hidden>
-                          <div className="absolute h-full rounded-full bg-brand-200" style={{ left: `${(c.low / maxCat) * 100}%`, width: `${((c.high - c.low) / maxCat) * 100}%` }} />
-                          <div className="absolute -top-1 h-[18px] w-1 rounded bg-brand-700" style={{ left: `calc(${(c.typical / maxCat) * 100}% - 2px)` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <Link href={`/compare?code=${form.procedure_code}&city=${form.city}`} className="btn-ghost mt-5">{t("e.compare")}<ArrowRight size={16} aria-hidden /></Link>
-                </section>
-              )}
-
-              <details className="group rounded-2xl border border-line bg-surface">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 text-[14px] font-semibold text-ink">
-                  <span className="flex items-center gap-2"><Info size={17} aria-hidden className="text-accent" />{t("e.source")}</span>
-                  <ChevronDown size={18} aria-hidden className="text-sub transition-transform group-open:rotate-180" />
-                </summary>
-                <div className="space-y-1.5 px-5 pb-5 text-[13.5px] text-body">
-                  <p>{res.data_source.label}</p>
-                  <p>{res.data_source.model}</p>
-                  <p>{t("e.metrics", { m: (res.data_source.model_metrics.median_mape * 100).toFixed(1), c: (res.data_source.model_metrics.interval_coverage_p10_p90 * 100).toFixed(0) })}</p>
-                </div>
-              </details>
-            </>
-          )}
+            </div>
+            <details className="group mt-6 border-t border-line pt-4">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-medium text-ink">
+                <span className="flex items-center gap-2"><Info size={16} aria-hidden className="text-brand-600" />{t("e.source")}</span>
+                <ChevronDown size={18} aria-hidden className="text-sub transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-1.5 pt-2 text-[13.5px] text-body">
+                <p>{res.data_source.label}</p>
+                <p>{res.data_source.model}</p>
+                <p>{t("e.metrics", { m: (res.data_source.model_metrics.median_mape * 100).toFixed(1), c: (res.data_source.model_metrics.interval_coverage_p10_p90 * 100).toFixed(0) })}</p>
+                <p className="pt-1"><Link href="/about-estimates" className="font-medium text-brand-700 underline underline-offset-4">{t("e.about")}</Link></p>
+              </div>
+            </details>
+          </section>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
-function RangeBar({ low, typical, high }: { low: number; typical: number; high: number }) {
-  const { t } = useT();
-  // Scale from 80% of low to 110% of high so the band never touches the edges.
-  const min = low * 0.8, max = high * 1.1, pos = (v: number) => ((v - min) / (max - min)) * 100;
+function Drivers({ d, set, dayCare }: {
+  d: Drivers; set: (k: string, v: unknown) => void; dayCare: boolean;
+}) {
+  const { t, lang } = useT();
+  const max = Math.max(...d.factors.flatMap((f) => f.options.map((o) => o.typical)), 1);
+  const settable = (f: Factor) => f.factor === "hospital_category" || f.factor === "room" || f.factor === "nabh";
   return (
-    <div className="mt-4">
-      <div className="relative h-3 rounded-full bg-line" aria-hidden>
-        <div className="bar-fill absolute h-full rounded-full bg-brand-200" style={{ left: `${pos(low)}%`, width: `${pos(high) - pos(low)}%` }} />
-        <div className="absolute -top-1.5 h-6 w-1.5 rounded-full bg-brand-800 ring-2 ring-white" style={{ left: `calc(${pos(typical)}% - 3px)` }} />
+    <section className="card" aria-labelledby="dr-h">
+      <h2 id="dr-h" className="text-[19px] font-semibold">{t("e.drivers")}</h2>
+      <p className="mt-1 text-[14px] text-sub">{t("e.driversSub")}</p>
+      <div className="mt-5 space-y-6">
+        {d.factors.filter((f) => !(dayCare && f.factor === "room")).map((f) => (
+          <fieldset key={f.factor}>
+            <legend className="text-[13.5px] font-semibold text-ink">{pick(lang, f.label, f.label_hi)}</legend>
+            <ul className="mt-2 space-y-1">
+              {f.options.map((o) => {
+                const label = pick(lang, o.label, o.label_hi);
+                const row = (
+                  <>
+                    <span className="flex items-center justify-between gap-3 text-[14px]">
+                      <span className={o.current ? "font-semibold text-ink" : "text-body"}>{label}</span>
+                      <span className={`num shrink-0 ${o.current ? "font-semibold text-ink" : o.difference < 0 ? "text-ok" : "text-sub"}`}>
+                        {o.current ? inr(o.typical) : o.difference === 0 ? t("e.samePrice") : `${o.difference < 0 ? "−" : "+"}${inr(Math.abs(o.difference))}`}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block h-1.5 rounded-full bg-surface-2" aria-hidden>
+                      <span className={`block h-full rounded-full ${o.current ? "bg-brand-600" : "bg-brand-200"}`} style={{ width: `${(o.typical / max) * 100}%` }} />
+                    </span>
+                  </>
+                );
+                const value = typeof o.value === "boolean" ? o.value : String(o.value);
+                return (
+                  <li key={String(o.value)}>
+                    {settable(f) ? (
+                      <button type="button" aria-pressed={o.current} onClick={() => !o.current && set(f.factor, value)}
+                        className={`block w-full rounded-xl px-3 py-2 text-left transition-colors ${o.current ? "bg-brand-50" : "hover:bg-surface-2"}`}>
+                        {row}
+                      </button>
+                    ) : (
+                      <div className={`rounded-xl px-3 py-2 ${o.current ? "bg-surface-2" : ""}`}>{row}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        ))}
       </div>
-      <dl className="mt-2 grid grid-cols-3 text-[13px]">
-        <div><dt className="text-sub">{t("e.lower")}</dt><dd className="num font-semibold text-ink">{inr(low)}</dd></div>
-        <div className="text-center"><dt className="text-sub">{t("e.typical")}</dt><dd className="num font-semibold text-brand-800">{inr(typical)}</dd></div>
-        <div className="text-right"><dt className="text-sub">{t("e.upper")}</dt><dd className="num font-semibold text-ink">{inr(high)}</dd></div>
-      </dl>
-    </div>
+      {d.savings_tips?.length > 0 && (
+        <ul className="mt-6 space-y-2 border-t border-line pt-4">
+          {d.savings_tips.slice(0, 2).map((s) => (
+            <li key={s.factor} className="flex items-start gap-2 text-[14px] text-body">
+              <Lightbulb size={16} aria-hidden className="mt-0.5 shrink-0 text-[#b7791f]" />{pick(lang, s.text, s.text_hi)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.note && <p className="mt-4 text-[12.5px] leading-relaxed text-muted">{pick(lang, d.note, d.note_hi ?? d.note)}</p>}
+    </section>
   );
 }
