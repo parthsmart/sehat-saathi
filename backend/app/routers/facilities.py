@@ -1,21 +1,24 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, selectinload
 
-from ..data.empanelment import VERIFIED
 from ..db import get_db
 from ..models import City, Doctor, Hospital, HospitalPrice, Procedure
 from ..services.geo import haversine_km
+from ..services.suitability import can_suggest, evidence, is_primary_care, pmjay_status
 
 router = APIRouter(prefix="/api", tags=["discovery"])
 
 
-def hospital_dict(h: Hospital, distance: float | None = None, price: int | None = None) -> dict:
+def hospital_dict(h: Hospital, distance: float | None = None, price: int | None = None,
+                  proc: Procedure | None = None) -> dict:
     return {
         "id": h.id, "name": h.name, "city": h.city.name, "facility_type": h.facility_type, "category": h.category,
         "lat": h.lat, "lng": h.lng, "address": h.address, "phone": h.phone, "rating": h.rating, "beds": h.beds,
         "nabh": h.nabh, "emergency_24x7": h.emergency_24x7, "accepts_pmjay": h.accepts_pmjay, "wait_days": h.wait_days,
-        "specialties": h.specialties, "services": h.services,
-        **VERIFIED.get((h.city.name, h.osm_id), {"pmjay_empanelled": None}),
+        "specialties": h.specialties,
+        # Public listings don't say what equipment a real hospital has, so we never state it as fact.
+        "services": [] if h.source == "osm" else h.services,
+        **pmjay_status(h), "evidence": evidence(h, proc),
         "source": h.source, "osm_id": h.osm_id,
         "distance_km": round(distance, 2) if distance is not None else None,
         "price": price,
@@ -61,6 +64,7 @@ def search_facilities(
         q = q.filter(Hospital.nabh.is_(True))
 
     prices = {}
+    proc = db.get(Procedure, procedure) if procedure else None
     if procedure:
         prices = {hp.hospital_id: hp.price for hp in db.query(HospitalPrice).filter(HospitalPrice.procedure_code == procedure)}
 
@@ -70,13 +74,17 @@ def search_facilities(
             continue
         if procedure and h.id not in prices:
             continue
+        if proc and not can_suggest(h, proc):
+            continue
+        if emergency and is_primary_care(h.name):  # in an emergency, never send someone to a small health centre
+            continue
         price = prices.get(h.id)
         if max_price and price and price > max_price:
             continue
         d = haversine_km(lat, lng, h.lat, h.lng) if lat is not None else None
         if d is not None and d > max_distance_km:
             continue
-        out.append(hospital_dict(h, d, price))
+        out.append(hospital_dict(h, d, price, proc))
 
     key = {"distance": lambda x: x["distance_km"] if x["distance_km"] is not None else 0,
            "price": lambda x: x["price"] if x["price"] is not None else 10**9,
@@ -186,7 +194,7 @@ def doctors(
                         "specialty": d.specialty, "experience_years": d.experience_years,
                     "consultation_fee": d.consultation_fee, "languages": d.languages, "available_days": d.available_days,
                     "hospital": {"id": h.id, "name": h.name, "city": h.city.name, "category": h.category,
-                                 "phone": h.phone, "accepts_pmjay": h.accepts_pmjay, "lat": h.lat, "lng": h.lng},
+                                 "phone": h.phone, "accepts_pmjay": h.accepts_pmjay, **pmjay_status(h), "lat": h.lat, "lng": h.lng},
                     "distance_km": round(dist, 2) if dist is not None else None})
 
     far = 10**9

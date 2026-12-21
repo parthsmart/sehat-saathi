@@ -7,7 +7,7 @@ import { useT, type TKey } from "@/lib/i18n";
 import { BudgetBar, budgetStatus, ConfirmDialog, EmptyState, ErrorState, Skeleton, StatusBadge } from "@/components/ui";
 
 type Item = { id: number; title: string; kind: string; scheduled_on: string | null; estimated_cost: number; actual_cost: number | null; done: boolean };
-type Plan = { id: number; title: string; budget: number; items: Item[]; totals: { estimated: number; spent: number; over_budget: boolean } };
+type Plan = { id: number; title: string; budget: number; items: Item[]; totals: { estimated: number; expected: number; spent: number; over_budget: boolean } };
 const KINDS = ["consultation", "test", "procedure", "medicine", "other"];
 const emptyItem = { title: "", kind: "consultation", scheduled_on: "", estimated_cost: 0 };
 
@@ -35,6 +35,11 @@ export default function Plans() {
       await api(`/api/plans/${planId}/items`, { body: { ...item, scheduled_on: item.scheduled_on || null } });
       setDrafts((d) => ({ ...d, [planId]: emptyItem })); load();
     } catch { setErr(true); }
+  }
+  async function setPaid(planId: number, it: Item, value: string) {
+    const actual_cost = value.trim() === "" ? it.estimated_cost : Math.max(0, Math.round(Number(value)));
+    if (!Number.isFinite(actual_cost) || actual_cost === it.actual_cost) return;
+    try { await api(`/api/plans/${planId}/items/${it.id}`, { method: "PATCH", body: { ...it, actual_cost } }); load(); } catch { setErr(true); }
   }
   async function toggle(planId: number, it: Item) {
     try {
@@ -80,7 +85,7 @@ export default function Plans() {
       )}
 
       {plans?.map((p) => {
-        const { status, remaining } = budgetStatus(p.totals.estimated, p.budget);
+        const { status, remaining } = budgetStatus(p.totals.expected, p.budget);
         const draft = drafts[p.id] ?? emptyItem;
         const setDraft = (patch: Partial<typeof emptyItem>) => setDrafts((d) => ({ ...d, [p.id]: { ...draft, ...patch } }));
         return (
@@ -99,7 +104,7 @@ export default function Plans() {
               <div><dt className="text-sub">{t("p.spent")}</dt><dd className="num text-[17px] font-semibold text-ink">{inr(p.totals.spent)}</dd></div>
               <div><dt className="text-sub">{t("p.left")}</dt><dd className={`num text-[17px] font-semibold ${remaining < 0 ? "text-bad" : "text-ink"}`}>{inr(remaining)}</dd></div>
             </dl>
-            <div className="mt-3"><BudgetBar total={p.totals.estimated} budget={p.budget} /></div>
+            <div className="mt-3"><BudgetBar total={p.totals.expected} budget={p.budget} /></div>
             {p.totals.over_budget && <p className="mt-2 text-[13.5px] font-medium text-bad">{t("p.overBudget")}</p>}
 
             {p.items.length > 0 && (
@@ -108,15 +113,22 @@ export default function Plans() {
                   const overdue = !it.done && it.scheduled_on && it.scheduled_on < today;
                   return (
                     <li key={it.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                      <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+                      <label className="flex min-h-11 w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1">
                         <input type="checkbox" checked={it.done} onChange={() => toggle(p.id, it)} aria-label={`${t("p.markDone")}: ${it.title}`} />
-                        <span className={`min-w-0 text-[14.5px] ${it.done ? "text-muted line-through" : "text-ink"}`}>{it.title}</span>
+                        <span className={`min-w-0 flex-1 text-[14.5px] sm:flex-initial ${it.done ? "text-muted line-through" : "text-ink"}`}>{it.title}</span>
                         <span className="chip-gray shrink-0">{KINDS.includes(it.kind) ? t(`p.kind.${it.kind}` as TKey) : it.kind}</span>
                       </label>
                       <span className={`flex items-center gap-1 text-[13px] ${overdue ? "font-medium text-bad" : "text-sub"}`}>
                         <CalendarDays size={14} aria-hidden />{it.scheduled_on ? fmtDate(it.scheduled_on) : t("p.noDate")}{overdue && ` · ${t("p.overdue")}`}
                       </span>
-                      <span className="num w-24 text-right text-[14.5px] font-medium text-ink">{inr(it.done && it.actual_cost != null ? it.actual_cost : it.estimated_cost)}</span>
+                      {it.done ? (
+                        <span className="flex items-center gap-2 text-[13px] text-sub">
+                          <span>{t("p.paid")} ₹</span>
+                          <input key={it.actual_cost} type="number" inputMode="numeric" min={0} defaultValue={it.actual_cost ?? it.estimated_cost} aria-label={t("p.paidFor", { t: it.title })}
+                            className="input num min-h-10 w-28 text-right" onBlur={(e) => setPaid(p.id, it, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                          <span className="num">{t("p.vsEst", { x: inr(it.estimated_cost) })}</span>
+                        </span>
+                      ) : <span className="num ml-auto w-24 text-right text-[14.5px] font-medium text-ink">{inr(it.estimated_cost)}</span>}
                     </li>
                   );
                 })}

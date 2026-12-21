@@ -110,12 +110,25 @@ def buffer(est: dict) -> dict:
     """How much extra to keep aside: the gap to the high end of the range plus the 'possible' extras."""
     e = est["estimate"]
     possible = sum(x["amount"] for x in est.get("additional_expenses", []) if x["likelihood"] == "possible")
-    amount = max(0, e["high"] - e["typical"]) + possible
-    plan_for = _round(est["total_with_likely_extras"]["typical"] + amount)
+    gap = max(0, e["high"] - e["typical"])
+    likely = est["total_with_likely_extras"]["typical"] - e["typical"]
+    amount = gap + possible
+    # Every rupee of the total is a line here, so the page can show a sum that adds up.
+    lines = [
+        {"key": "typical", "label": "Typical cost of the treatment", "label_hi": "इलाज का सामान्य खर्च", "amount": e["typical"]},
+        {"key": "likely_extras", "label": "Tests, follow-ups and medicines you will probably need",
+         "label_hi": "जांच, फॉलो-अप और दवाइयाँ जो शायद लगेंगी", "amount": likely},
+        {"key": "range_gap", "label": "In case the bill is on the higher side", "label_hi": "अगर बिल ज़्यादा आए", "amount": gap},
+        {"key": "possible_extras", "label": "Extras that sometimes come up", "label_hi": "खर्च जो कभी-कभी आ जाते हैं",
+         "amount": possible},
+    ]
+    lines = [x for x in lines if x["amount"]]
+    plan_for = sum(x["amount"] for x in lines)
     return {
         "amount": amount,
         "plan_for": plan_for,
-        "parts": {"range_gap": max(0, e["high"] - e["typical"]), "possible_extras": possible},
+        "parts": {"likely_extras": likely, "range_gap": gap, "possible_extras": possible},
+        "lines": lines,
         "text": f"Keep about {_inr(amount)} extra for complications or a longer stay, so plan for {_inr(plan_for)}.",
         "text_hi": f"जटिलता या ज़्यादा दिन रुकने के लिए लगभग {_inr(amount)} अलग रखें, यानी कुल {_inr(plan_for)} की तैयारी करें।",
     }
@@ -153,6 +166,26 @@ def journey_savings(cands: list[dict], rec: dict) -> dict | None:
 
 def _pct(x) -> str | None:
     return None if x is None else f"{x * 100:.1f}%"
+
+
+# Scores on these sets were looked at between versions, so none of them is an untouched test.
+ROUTING_SETS = [
+    ("test_blind_multilingual", "English, Hindi and Hinglish sentences", "अंग्रेज़ी, हिंदी और हिंग्लिश वाक्य"),
+    ("test_blind_2", "Second set, written before the next training phrases", "दूसरा सेट, अगली ट्रेनिंग से पहले लिखा गया"),
+    ("test_blind_3", "Third set, written before the latest version", "तीसरा सेट, नए संस्करण से पहले लिखा गया"),
+]
+
+
+def _routing_card() -> dict:
+    from ..ml import triage_model
+    m = triage_model.get_model().metrics
+    return {"sets": [{"label": en, "label_hi": hi, "sentences": m[k]["n"], "right_first": _pct(m[k]["top1_accuracy"]),
+                      "in_top_3": _pct(m[k]["top3_accuracy"]), "keyword_baseline": _pct(m[k]["baseline_keyword_top1"])}
+                     for k, en, hi in ROUTING_SETS if k in m],
+            "note": ("We wrote these sentences ourselves. No doctor has checked the results, and scores were looked at "
+                     "between versions, so treat them as a software check and not clinical proof."),
+            "note_hi": ("ये वाक्य हमने खुद लिखे हैं। किसी डॉक्टर ने इन नतीजों की जाँच नहीं की है और संस्करणों के बीच स्कोर देखे गए हैं, "
+                        "इसलिए इन्हें सॉफ़्टवेयर की जाँच मानें, चिकित्सकीय सबूत नहीं।")}
 
 
 def model_card(db: Session) -> dict:
@@ -218,6 +251,7 @@ def model_card(db: Session) -> dict:
                         if m.get("cqr_offset_log") is not None else None),
         "cost_drivers": m.get("cost_drivers"),
         "outside_check": m.get("pmjay_check"),
+        "routing": _routing_card(),
         "intended_use": ["Rough budgeting before treatment", "Comparing hospital types and journeys",
                          "Spotting a quote that looks far off"],
         "intended_use_hi": ["इलाज से पहले मोटा बजट बनाना", "अस्पताल के प्रकार और इलाज के रास्तों की तुलना",

@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Plus, Scale } from "lucide-react";
+import { Check, ChevronDown, FileSearch, Plus, Scale } from "lucide-react";
 import { api, inr, ROOMS } from "@/lib/api";
 import { useCatalog } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
 import { ConfidenceTag, EmptyState, ErrorState, Range, Skeleton } from "@/components/ui";
+import { HospitalChecks, type Evidence } from "@/components/HospitalChecks";
 import { Rating, SourceChip } from "@/components/SourceChip";
 
 type Hosp = {
   id: number; rank: number; score: number; name: string; category: string; distance_km: number; rating: number | null; source?: string; cost: number;
   ml_range: { low: number; high: number }; confidence: string; score_parts: Record<string, number>; reasons: string[]; reasons_hi?: string[];
+  vs_type?: "above" | "within" | "below"; evidence?: Evidence; phone?: string;
 };
 type Res = {
   procedure: { code: string; name: string; name_hi?: string }; results: Hosp[]; recommended: number | null; label: string; label_hi?: string;
@@ -127,7 +129,7 @@ export default function Compare() {
                   <li key={h.id} className={`card flex flex-col ${rec ? "ring-2 ring-brand-600" : ""}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="num text-[12.5px] text-sub">#{h.rank}</p>
+                        <p className="num text-[13px] text-sub">#{h.rank}</p>
                         <h2 className="text-[17px] font-semibold text-ink">{h.name}</h2>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-sub">
                           <span>{t(`c.cat.${h.category}` as TKey)}</span><span aria-hidden>·</span>
@@ -139,15 +141,16 @@ export default function Compare() {
                     </div>
                     <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
                       <div>
-                        <p className="text-[12.5px] text-sub">{t("cmp.package")}</p>
+                        <p className="text-[13px] text-sub">{t("cmp.package")}</p>
                         <p className="num text-[24px] font-semibold text-ink">{inr(h.cost)}</p>
                       </div>
-                      <div className="text-right text-[12.5px] text-sub">
+                      <div className="text-right text-[13px] text-sub">
                         <p>{t("cmp.mlRange")}</p>
                         <p className="num font-medium text-body">{inr(h.ml_range.low)} – {inr(h.ml_range.high)}</p>
                         <div className="mt-1 flex justify-end"><ConfidenceTag level={h.confidence} /></div>
                       </div>
                     </div>
+                    {(h.vs_type === "above" || h.vs_type === "below") && <p className="mt-3 text-[13.5px] text-warn">{t(`cmp.${h.vs_type}` as TKey)}</p>}
                     <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-line" role="img"
                       aria-label={Object.entries(h.score_parts).map(([k, v]) => `${t(`cmp.w.${k}` as TKey)} ${(v * 100).toFixed(0)}`).join(", ")}>
                       {Object.entries(h.score_parts).map(([k, v], i) => (
@@ -157,11 +160,13 @@ export default function Compare() {
                     <ul className="mt-3 flex-1 space-y-1 text-[14px] text-body">
                       {(lang === "hi" && h.reasons_hi ? h.reasons_hi : h.reasons).map((r) => <li key={r} className="flex gap-2"><Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ok" />{r}</li>)}
                     </ul>
+                    <div className="mt-4"><HospitalChecks e={h.evidence} phone={h.phone} /></div>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button className="btn-ghost" onClick={() => addToPlan(h)} disabled={added === h.id}>
                         {added === h.id ? <><Check size={16} aria-hidden />{t("cmp.added")}</> : <><Plus size={16} aria-hidden />{t("cmp.add")}</>}
                       </button>
                       {added === h.id && <Link href="/plans" className="btn-quiet">{t("nav.plans")}</Link>}
+                      <Link href={`/quote?code=${code}&city=${encodeURIComponent(city)}&type=${h.category}`} className="btn-quiet"><FileSearch size={16} aria-hidden />{t("j.haveQuote")}</Link>
                     </div>
                   </li>
                 );

@@ -2,12 +2,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Bus, Car, CarTaxiFront, Check, ChevronDown, Info, Lightbulb,
+  AlertTriangle, ArrowRight, BadgeCheck, Bus, Car, CarTaxiFront, Check, ChevronDown, FileSearch, Info, Lightbulb,
   MapPin, Phone, RotateCcw, SearchX, SlidersHorizontal, Sparkles, Bookmark,
 } from "lucide-react";
 import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
 import { useCatalog } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
+import { BudgetRisk } from "@/components/BudgetRisk";
+import { HospitalChecks, type Evidence } from "@/components/HospitalChecks";
 import { PmjayCard, type Pmjay } from "@/components/PmjayCard";
 import {
   BudgetBar, budgetStatus, ConfidenceTag, EmptyState, ErrorState, Range, Sheet, Skeleton, StatusBadge, VoiceButton,
@@ -22,6 +24,7 @@ type Option = {
   visits: number; nights_away: number; score: number; rank: number; score_parts: Record<string, number>;
   subscores: Record<string, number>;
   data: { confidence: string; observations: number; last_updated_days: number; source: string };
+  pmjay_empanelled?: boolean | null; pmjay_as_of?: string; evidence?: Evidence; phone?: string;
 };
 type Result = {
   procedure: { code: string; name: string; name_hi: string; specialty: string; follow_ups: number };
@@ -197,7 +200,7 @@ export default function Journey() {
         <div className="mt-3">
           <Range value={budget} min={5000} max={maxBudget} step={1000} onChange={setBudget} label={t("c.budget")} valueText={inr(budget)} />
         </div>
-        <div className="mt-1 flex justify-between text-[12px] text-muted num"><span>{inr(5000)}</span><span>{inr(maxBudget)}</span></div>
+        <div className="mt-1 flex justify-between text-[12.5px] text-muted num"><span>{inr(5000)}</span><span>{inr(maxBudget)}</span></div>
       </div>
       <div>
         <div className="flex items-center justify-between">
@@ -322,7 +325,7 @@ export default function Journey() {
           <div className="mt-4 rounded-2xl border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[14px] font-semibold text-ink">{t("j.understood")}</p>
-              <p className="flex items-center gap-1.5 text-[12.5px] text-sub"><BadgeCheck size={15} aria-hidden className="text-brand-700" />{engineNote}</p>
+              <p className="flex items-center gap-1.5 text-[13px] text-sub"><BadgeCheck size={15} aria-hidden className="text-brand-700" />{engineNote}</p>
             </div>
             <dl className="mt-2 grid gap-x-6 gap-y-2 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
               {[
@@ -332,7 +335,7 @@ export default function Journey() {
                 [t("j.for"), parsed.patient],
               ].map(([k, v]) => (
                 <div key={k as string}>
-                  <dt className="text-[12.5px] text-sub">{k}</dt>
+                  <dt className="text-[13px] text-sub">{k}</dt>
                   <dd className={v ? "font-medium text-ink" : "italic text-muted"}>{v ?? t("j.notGiven")}</dd>
                 </div>
               ))}
@@ -351,7 +354,7 @@ export default function Journey() {
         <dl className="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-2">
           {summary.map((x) => (
             <div key={x.k} className="min-w-0">
-              <dt className="text-[12.5px] text-muted">{x.k}</dt>
+              <dt className="text-[13px] text-muted">{x.k}</dt>
               <dd className="num truncate text-[15px] font-semibold text-ink">{x.v}</dd>
             </div>
           ))}
@@ -380,11 +383,11 @@ export default function Journey() {
             <article className={`card relative overflow-hidden ring-1 ${rec.b.status === "over" ? "ring-red-200" : "ring-brand-200"} transition-opacity ${loading ? "opacity-70" : ""}`}
               aria-labelledby="rec-h">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${rec.b.status === "over" ? "bg-bad-bg text-bad" : "bg-brand-700 text-white"}`}>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold ${rec.b.status === "over" ? "bg-bad-bg text-bad" : "bg-brand-700 text-white"}`}>
                   {rec.b.status === "over" ? <AlertTriangle size={14} aria-hidden /> : <BadgeCheck size={14} aria-hidden />}
                   {rec.b.status === "over" ? t("j.closest") : t("j.recommended")}
                 </span>
-                {loading && <span className="text-[12.5px] text-muted">{t("j.updating")}</span>}
+                {loading && <span className="text-[13px] text-muted">{t("j.updating")}</span>}
               </div>
 
               <div className="mt-3 grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
@@ -395,7 +398,7 @@ export default function Journey() {
                 <div className="md:text-right">
                   <p className="text-[13px] text-sub">{t("c.total")}</p>
                   <p className="money-xl num">{inr(rec.total)}</p>
-                  <p className="num text-[12.5px] text-muted">{t("j.likelyRange")} {inr(rec.total_range.low)} – {inr(rec.total_range.high)}</p>
+                  <p className="num text-[13px] text-muted">{t("j.likelyRange")} {inr(rec.total_range.low)} – {inr(rec.total_range.high)}</p>
                 </div>
               </div>
 
@@ -408,7 +411,8 @@ export default function Journey() {
                     </span>
                   </div>
                   <BudgetBar total={rec.total} budget={budget} />
-                  <div className="mt-1.5 flex justify-between text-[12.5px] text-muted num"><span>{inr(0)}</span><span>{t("c.budget")} {inr(budget)}</span></div>
+                  <div className="mt-1.5 flex justify-between text-[13px] text-muted num"><span>{inr(0)}</span><span>{t("c.budget")} {inr(budget)}</span></div>
+                  <div className="mt-3"><BudgetRisk budget={budget} total={rec.total} high={rec.total_range.high} /></div>
                 </div>
               )}
               {savings && (
@@ -429,19 +433,22 @@ export default function Journey() {
                     <Why>{t("j.whyNear", { d: rec.distance_km, v: rec.visits })}</Why>
                     <Why>{rec.nights_away ? t("j.whyStay", { n: rec.nights_away }) : t("j.whyNoStay")}</Why>
                     {rec.wait_days > 0 && <Why>{t("j.whyWait", { n: rec.wait_days })}</Why>}
-                    {rec.accepts_pmjay && <Why>{t("j.whyPmjay")}</Why>}
+                    {rec.pmjay_empanelled ? <Why>{t("j.whyPmjay", { d: rec.pmjay_as_of ?? "" })}</Why>
+                      : rec.category === "government" && rec.accepts_pmjay && <Why>{t("j.whyPmjayAsk")}</Why>}
                   </ul>
                 </div>
                 <div className="flex flex-col justify-between gap-4">
+                  <HospitalChecks key={rec.id} e={rec.evidence} phone={rec.phone} open />
                   <div className="space-y-1">
                     <ConfidenceTag level={rec.data.confidence} />
-                    <p className="text-[12.5px] text-muted">{t("c.updated", { n: rec.data.last_updated_days })}</p>
+                    <p className="text-[13px] text-sub">{t("c.notConfirmed")}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button className="btn" onClick={() => save(rec)} disabled={saved === rec.id || saving}>
                       {saved === rec.id ? <><Check size={17} aria-hidden />{t("j.saved")}</> : <><Bookmark size={17} aria-hidden />{t("j.save")}</>}
                     </button>
                     {saved === rec.id && <Link className="btn-ghost" href="/plans">{t("j.openPlans")}<ArrowRight size={16} aria-hidden /></Link>}
+                    <Link className="btn-ghost" href={`/quote?code=${code}&city=${encodeURIComponent(city)}&type=${rec.category}&budget=${budget}`}><FileSearch size={16} aria-hidden />{t("j.haveQuote")}</Link>
                   </div>
                 </div>
               </div>
@@ -458,7 +465,7 @@ export default function Journey() {
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-[14px]">
                   <thead>
-                    <tr className="border-b border-line text-left text-[12.5px] text-sub">
+                    <tr className="border-b border-line text-left text-[13px] text-sub">
                       <th className="py-2 font-medium" />
                       <th className="py-2 text-right font-medium">{t("j.twistOperation")}</th>
                       <th className="py-2 text-right font-medium">{t("j.twistJourney")}</th>
@@ -467,7 +474,7 @@ export default function Journey() {
                   <tbody>
                     {[twistProc, twistTotal].map((o) => (
                       <tr key={o.id} className="border-b border-line last:border-0">
-                        <td className="py-2.5 pr-3"><span className="font-medium text-ink">{o.name}</span><span className="block text-[12.5px] text-sub">{o.city} · {o.distance_km} {t("c.km")}</span></td>
+                        <td className="py-2.5 pr-3"><span className="font-medium text-ink">{o.name}</span><span className="block text-[13px] text-sub">{o.city} · {o.distance_km} {t("c.km")}</span></td>
                         <td className={`num py-2.5 text-right ${o.id === twistProc.id ? "font-semibold text-ok" : "text-body"}`}>{inr(o.procedure_price)}</td>
                         <td className={`num py-2.5 text-right ${o.id === twistTotal.id ? "font-semibold text-ok" : "text-body"}`}>{inr(o.total)}</td>
                       </tr>
@@ -493,12 +500,12 @@ export default function Journey() {
                 <table className="w-full min-w-[560px] text-[14px]">
                   <thead>
                     <tr className="border-b border-line text-left">
-                      <th className="py-2 pr-3 text-[12.5px] font-medium text-sub">{t("j.expense")}</th>
+                      <th className="py-2 pr-3 text-[13px] font-medium text-sub">{t("j.expense")}</th>
                       {top3.map((o, i) => (
                         <th key={o.id} className="py-2 pl-3 text-right align-bottom font-semibold text-ink">
-                          {i === 0 && <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11.5px] font-semibold text-brand-800"><BadgeCheck size={12} aria-hidden />{t("cmp.recommended")}</span>}
+                          {i === 0 && <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[12.5px] font-semibold text-brand-800"><BadgeCheck size={12} aria-hidden />{t("cmp.recommended")}</span>}
                           <span className="block">{o.name}</span>
-                          <span className="block text-[12px] font-normal text-sub">{o.city} · {catLabel(o.category)}</span>
+                          <span className="block text-[12.5px] font-normal text-sub">{o.city} · {catLabel(o.category)}</span>
                         </th>
                       ))}
                     </tr>
@@ -544,7 +551,7 @@ export default function Journey() {
                         <span className={`num grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${o.id === rec?.id ? "bg-brand-700 text-white" : "bg-surface-2 text-sub"}`}>{o.rank}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-ink">{o.name}</span>
-                          <span className="block text-[12.5px] text-sub">{o.city} · {o.distance_km} {t("c.km")} · {t("j.score", { n: o.score })}</span>
+                          <span className="block text-[13px] text-sub">{o.city} · {o.distance_km} {t("c.km")} · {t("j.score", { n: o.score })}</span>
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="num block font-semibold text-ink">{inr(o.total)}</span>
@@ -560,12 +567,13 @@ export default function Journey() {
                             <p className="flex justify-between"><span className="text-sub">{t("j.visits")}</span><span className="num text-ink">{o.visits}</span></p>
                             <p className="flex justify-between"><span className="text-sub">{t("j.nights")}</span><span className="num text-ink">{o.nights_away}</span></p>
                             <div className="pt-1"><ConfidenceTag level={o.data.confidence} /></div>
+                            <div className="pt-1"><HospitalChecks e={o.evidence} phone={o.phone} /></div>
                           </div>
                           <div>
-                            <p className="text-[12.5px] font-medium text-sub">{t("j.scoreParts")}</p>
+                            <p className="text-[13px] font-medium text-sub">{t("j.scoreParts")}</p>
                             <div className="mt-2 space-y-2">
                               {PRIORITIES.map((p) => (
-                                <div key={p} className="grid grid-cols-[minmax(0,1fr)_88px_28px] items-center gap-2 text-[12.5px]">
+                                <div key={p} className="grid grid-cols-[minmax(0,1fr)_88px_28px] items-center gap-2 text-[13px]">
                                   <span className="truncate text-body">{t(`j.w.${p}` as TKey)}</span>
                                   <span className="h-1.5 overflow-hidden rounded-full bg-line"><span className="bar-fill block h-full rounded-full bg-brand-600" style={{ width: `${o.subscores[p]}%` }} /></span>
                                   <span className="num text-right text-sub">{Math.round(o.subscores[p])}</span>
@@ -625,7 +633,7 @@ function CostComposition({ option }: { option: Option }) {
     <div className="mt-5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-[14px] font-semibold text-ink">{t("j.breakdown")}</h3>
-        <p className="num text-[12.5px] text-sub">{t("j.medical")} {inr(option.medical_total)} · {t("j.journeyCosts")} {inr(option.non_medical_total)}</p>
+        <p className="num text-[13px] text-sub">{t("j.medical")} {inr(option.medical_total)} · {t("j.journeyCosts")} {inr(option.non_medical_total)}</p>
       </div>
       <div className="mt-2 flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img"
         aria-label={items.map((i) => `${label(i)} ${inr(i.amount)}`).join(", ")}>

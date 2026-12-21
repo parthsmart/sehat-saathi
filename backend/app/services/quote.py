@@ -124,7 +124,10 @@ def analyze(db: Session, text: str, procedure_code: str | None = None, city_tier
         adjusted = {"quoted": quoted, "likely": quoted + excluded, "possible_max": quoted + excluded + unclear,
                     "hidden_likely": excluded, "hidden_possible": unclear}
 
-    questions = [_question(h) for h in heads if h["status"] != "included"]
+    # Dearest gap first: that is the question to ask if there is only time for one.
+    gaps = sorted((h for h in heads if h["status"] != "included"),
+                  key=lambda h: (h["key"] != "package", -(h["estimated_amount"] or 0)))
+    questions = [_question(h) for h in gaps]
     return {
         "warning": warnings(text, quoted, est, heads, adjusted),
         "engine": engine,
@@ -346,4 +349,18 @@ def _question(h: dict) -> dict | None:
     }.get(h["key"])
     if not q:
         return None
-    return {"head": h["key"], "status": h["status"], "en": q[0], "hi": q[1]}
+    en, hi = q
+    phrase = " ".join((h.get("evidence") or "").split())
+    if h["status"] == "excluded" and phrase:
+        en = f'Your quotation says "{_short(phrase)}". {en}'
+        hi = f'आपके कोटेशन में लिखा है "{_short(phrase)}"। {hi}'
+    if h["key"] != "package" and h.get("estimated_amount"):
+        about = _inr(h["estimated_amount"])
+        en += f" We estimate about {about}: is that close?"
+        hi += f" हमारा अनुमान लगभग {about} है: क्या यह सही है?"
+    return {"head": h["key"], "status": h["status"], "amount": h.get("estimated_amount"), "en": en, "hi": hi}
+
+
+def _short(s: str, n: int = 70) -> str:
+    s = s.strip(" -•*:.")
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "…"

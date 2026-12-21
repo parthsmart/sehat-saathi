@@ -2,13 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, Bot, CalendarClock, FileSearch, Languages, MapPin, Route, ShieldCheck, Sparkles, Tag } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bot, Calculator, CalendarClock, FileSearch, Languages, MapPin, Route, ShieldCheck, Sparkles, Tag } from "lucide-react";
 import { api, inr } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { BudgetBar, Skeleton, VoiceButton } from "@/components/ui";
 import { PriceLabel } from "@/components/PriceLabel";
 
-type Plan = { id: number; title: string; budget: number | null; totals: { estimated: number; spent: number; remaining_budget: number | null; over_budget: boolean }; items: unknown[] };
+type Plan = { id: number; title: string; budget: number | null; totals: { estimated: number; expected: number; spent: number; remaining_budget: number | null; over_budget: boolean }; items: unknown[] };
 type Sample = { procedure: { name: string; name_hi: string }; estimate: { low: number; typical: number; high: number }; pmjay: { total: number } | null };
 type Reminder = { plan_id: number; item_id: number; title: string; kind: string; scheduled_on: string; overdue: boolean; days_left: number };
 
@@ -47,9 +47,9 @@ export default function Home() {
   const plan = plans?.[0];
   const actions = [
     { href: "/journey", icon: Route, title: t("home.q.journey"), sub: t("home.q.journeySub") },
-    { href: "/quote", icon: FileSearch, title: t("home.q.quote"), sub: t("home.q.quoteSub") },
     { href: "/discover", icon: MapPin, title: t("home.q.discover"), sub: t("home.q.discoverSub") },
     { href: "/assistant", icon: Bot, title: t("home.q.assistant"), sub: t("home.q.assistantSub") },
+    { href: "/estimate", icon: Calculator, title: t("nav.estimate"), sub: t("home.q.estimateSub") },
   ];
   const trust = [
     { icon: MapPin, text: t("home.trust1") },
@@ -115,7 +115,15 @@ export default function Home() {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
         <section aria-labelledby="next-h" className="min-w-0">
           <h2 id="next-h" className="section-title">{t("home.next")}</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Link href="/quote" className="group mt-4 flex items-center gap-4 rounded-2xl bg-brand-700 p-5 text-white transition-colors duration-150 hover:bg-brand-800">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15"><FileSearch size={24} aria-hidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-[family-name:var(--font-head)] text-[20px] font-semibold leading-tight">{t("home.q.quote")}</span>
+              <span className="mt-1 block text-[15px] text-white/85">{t("home.q.quoteSub")}</span>
+            </span>
+            <ArrowRight size={20} aria-hidden className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </Link>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {actions.map((a, i) => (
               <li key={a.href}>
                 <Link href={a.href}
@@ -143,13 +151,13 @@ export default function Home() {
                 {plan.budget ? (
                   <>
                     <div className="mt-3 flex items-baseline justify-between gap-3">
-                      <span className="num font-[family-name:var(--font-head)] text-[28px] font-semibold text-ink">{inr(plan.totals.estimated)}</span>
+                      <span className="num font-[family-name:var(--font-head)] text-[28px] font-semibold text-ink">{inr(plan.totals.expected)}</span>
                       <span className="num text-[14px] text-sub">/ {inr(plan.budget)}</span>
                     </div>
-                    <div className="mt-2"><BudgetBar total={plan.totals.estimated} budget={plan.budget} /></div>
+                    <div className="mt-2"><BudgetBar total={plan.totals.expected} budget={plan.budget} /></div>
                     <dl className="mt-3 grid grid-cols-2 gap-2 text-[14px]">
                       <div><dt className="text-sub">{t("home.spent")}</dt><dd className="num font-bold text-ink">{inr(plan.totals.spent)}</dd></div>
-                      <div><dt className="text-sub">{t("c.remaining")}</dt>
+                      <div><dt className="text-sub">{t("p.left")}</dt>
                         <dd className={`num font-bold ${plan.totals.over_budget ? "text-bad" : "text-ok"}`}>{inr(plan.totals.remaining_budget)}</dd></div>
                     </dl>
                   </>
@@ -175,7 +183,7 @@ export default function Home() {
                 {rem.slice(0, 4).map((r) => (
                   <li key={r.item_id} className="flex items-center justify-between gap-3 py-2.5">
                     <span className="min-w-0 truncate text-[14.5px] font-medium text-ink">{r.title}</span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-bold ${r.overdue ? "bg-bad-bg text-bad" : r.days_left === 0 ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
+                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-bold ${r.overdue ? "bg-bad-bg text-bad" : r.days_left === 0 ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
                       {r.overdue ? t("home.overdue") : r.days_left === 0 ? t("home.today") : t("home.inDays", { n: r.days_left })}
                     </span>
                   </li>

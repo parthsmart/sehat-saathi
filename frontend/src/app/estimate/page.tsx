@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Info, Lightbulb, Route, Scale, Wallet } from "lucide-react";
+import { ChevronDown, FileSearch, Info, Lightbulb, Route, Scale, Wallet } from "lucide-react";
 import { api, CATEGORIES, inr, ROOMS } from "@/lib/api";
 import { useCatalog } from "@/lib/hooks";
 import { pick, useT, type TKey } from "@/lib/i18n";
@@ -17,7 +17,7 @@ type Drivers = {
   savings_tips: { factor: string; change_to: unknown; saving: number; text: string; text_hi: string }[];
   note?: string; note_hi?: string;
 };
-type Buffer = { amount: number; plan_for: number; text: string; text_hi: string };
+type Buffer = { amount: number; plan_for: number; text: string; text_hi: string; lines?: { key: string; label: string; label_hi: string; amount: number }[] };
 type Est = {
   procedure: { code: string; name: string; name_hi: string; specialty: string; typical_stay_days: number };
   estimate: { low: number; typical: number; high: number };
@@ -149,7 +149,21 @@ export default function Estimate() {
               typicalLabel={t("e.typicalShort")}
               aside={<span title={t("e.confHelp", { n: res.confidence.training_samples })}><ConfidenceTag level={res.confidence.level} /></span>}
               low={res.estimate.low} typical={res.estimate.typical} high={res.estimate.high}
-              foot={res.buffer ? (
+              foot={res.buffer?.lines ? (
+                <div>
+                  <p className="flex items-center gap-2 font-semibold text-ink"><Wallet size={16} aria-hidden className="shrink-0 text-brand-600" />{t("e.sumTitle")}</p>
+                  <dl className="mt-2 space-y-1.5">
+                    {res.buffer.lines.map((x, i) => (
+                      <div key={x.key} className="flex items-baseline justify-between gap-4 text-body">
+                        <dt>{pick(lang, x.label, x.label_hi)}</dt><dd className="num shrink-0">{i ? "+ " : ""}{inr(x.amount)}</dd>
+                      </div>
+                    ))}
+                    <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2 text-[16px] font-semibold text-ink">
+                      <dt>{t("e.sumTotal")}</dt><dd className="num shrink-0">{inr(res.buffer.plan_for)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              ) : res.buffer ? (
                 <p className="flex items-start gap-2 text-body"><Wallet size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-600" />
                   <span>{pick(lang, res.buffer.text, res.buffer.text_hi)}</span></p>
               ) : (
@@ -159,6 +173,7 @@ export default function Estimate() {
             <div className="flex flex-wrap gap-2">
               <Link href={`/journey?code=${form.procedure_code}&city=${form.city}`} className="btn"><Route size={17} aria-hidden />{t("e.plan")}</Link>
               <Link href={`/compare?code=${form.procedure_code}&city=${form.city}`} className="btn-ghost"><Scale size={17} aria-hidden />{t("e.compare")}</Link>
+              <Link href={`/quote?code=${form.procedure_code}&city=${form.city}&type=${form.hospital_category}`} className="btn-ghost"><FileSearch size={17} aria-hidden />{t("e.haveQuote")}</Link>
             </div>
             {res.cghs && (
               <section className="card p-4 text-[14px]">
@@ -196,7 +211,7 @@ export default function Estimate() {
                     {res.additional_expenses.map((x) => (
                       <li key={x.item} className="flex items-center justify-between gap-3 py-2.5">
                         <span className="text-body">{pick(lang, x.item, x.item_hi)}
-                          <span className={`ml-2 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${x.likelihood === "likely" ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
+                          <span className={`ml-2 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[12.5px] font-semibold ${x.likelihood === "likely" ? "bg-warn-bg text-warn" : "bg-surface-2 text-sub"}`}>
                             {x.likelihood === "likely" || x.likelihood === "possible" ? t(`e.likelihood.${x.likelihood}` as TKey) : x.likelihood}
                           </span>
                         </span>
@@ -212,10 +227,11 @@ export default function Estimate() {
                 <span className="flex items-center gap-2"><Info size={16} aria-hidden className="text-brand-600" />{t("e.source")}</span>
                 <ChevronDown size={18} aria-hidden className="text-sub transition-transform group-open:rotate-180" />
               </summary>
-              <div className="space-y-1.5 pt-2 text-[13.5px] text-body">
-                <p>{pick(lang, res.data_source.label, res.data_source.label_hi)}</p>
-                <p>{pick(lang, res.data_source.model, res.data_source.model_hi)}</p>
-                <p>{t("e.metrics", { m: (res.data_source.model_metrics.median_mape * 100).toFixed(1), c: (res.data_source.model_metrics.interval_coverage_p10_p90 * 100).toFixed(0) })}</p>
+              <div className="max-w-[72ch] space-y-3 pt-2 text-[14px] leading-relaxed text-body">
+                <p><b className="block text-ink">{t("e.fromModel")}</b>{t("e.fromModelBody")}</p>
+                <p><b className="block text-ink">{t("e.fromShare")}</b>{t("e.fromShareBody")}</p>
+                <p><b className="block text-ink">{t("e.fromPublic")}</b>{t(res.cghs || res.pmjay ? "e.fromPublicBody" : "e.fromPublicNone")}</p>
+                <p><b className="block text-ink">{t("e.accuracy")}</b>{t("e.metrics", { m: (res.data_source.model_metrics.median_mape * 100).toFixed(1), c: (res.data_source.model_metrics.interval_coverage_p10_p90 * 100).toFixed(0) })}</p>
                 <p className="pt-1"><Link href="/about-estimates" className="font-medium text-brand-700 underline underline-offset-4">{t("e.about")}</Link></p>
               </div>
             </details>
@@ -231,13 +247,16 @@ function Drivers({ d, set, dayCare }: {
 }) {
   const { t, lang } = useT();
   const max = Math.max(...d.factors.flatMap((f) => f.options.map((o) => o.typical)), 1);
+  const shown = d.factors.filter((f) => !(dayCare && f.factor === "room"));
+  const top = [...shown].sort((a, b) => b.spread - a.spread)[0];
   const settable = (f: Factor) => f.factor === "hospital_category" || f.factor === "room" || f.factor === "nabh";
   return (
     <section className="card" aria-labelledby="dr-h">
       <h2 id="dr-h" className="text-[19px] font-semibold">{t("e.drivers")}</h2>
       <p className="mt-1 text-[14px] text-sub">{t("e.driversSub")}</p>
+      {top?.spread > 0 && <p className="mt-3 rounded-xl bg-brand-50 px-3.5 py-2.5 text-[14px] font-medium text-brand-900">{t("e.biggest", { f: pick(lang, top.label, top.label_hi), x: inr(top.spread) })}</p>}
       <div className="mt-5 space-y-6">
-        {d.factors.filter((f) => !(dayCare && f.factor === "room")).map((f) => (
+        {shown.map((f) => (
           <fieldset key={f.factor}>
             <legend className="text-[13.5px] font-semibold text-ink">{pick(lang, f.label, f.label_hi)}</legend>
             <ul className="mt-2 space-y-1">
@@ -283,7 +302,7 @@ function Drivers({ d, set, dayCare }: {
           ))}
         </ul>
       )}
-      {d.note && <p className="mt-4 text-[12.5px] leading-relaxed text-muted">{pick(lang, d.note, d.note_hi ?? d.note)}</p>}
+      {d.note && <p className="mt-4 text-[13px] leading-relaxed text-muted">{pick(lang, d.note, d.note_hi ?? d.note)}</p>}
     </section>
   );
 }

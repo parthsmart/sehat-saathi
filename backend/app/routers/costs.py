@@ -10,6 +10,7 @@ from ..models import City, Hospital, HospitalPrice, Procedure
 from ..services import insights, schemes
 from ..services.geo import haversine_km
 from ..services.ranking import rank
+from ..services.suitability import can_suggest
 from .facilities import hospital_dict
 
 router = APIRouter(prefix="/api", tags=["costs"])
@@ -109,12 +110,14 @@ def compare(body: CompareIn, db: Session = Depends(get_db)):
     for hp in q.all():
         h = hp.hospital
         d = haversine_km(lat, lng, h.lat, h.lng)
-        if not body.hospital_ids and d > body.max_distance_km:
+        if not body.hospital_ids and (d > body.max_distance_km or not can_suggest(h, proc)):
             continue
         listed = int(hp.price * _room_effect(proc.category, room))
         ml = cost_model.estimate(db, proc.code, city_tier=h.city.tier, hospital_category=h.category, room=room,
                                  nabh=h.nabh, include_extras=False)
-        candidates.append({**hospital_dict(h, d, hp.price), "cost": listed,
+        rng = ml["estimate"]
+        side = "above" if listed > rng["high"] else "below" if listed < rng["low"] else "within"
+        candidates.append({**hospital_dict(h, d, hp.price, proc), "cost": listed, "vs_type": side,
                            "ml_range": ml["estimate"], "confidence": ml["confidence"]["level"]})
 
     ranked = rank(candidates, body.weights)[: body.limit]

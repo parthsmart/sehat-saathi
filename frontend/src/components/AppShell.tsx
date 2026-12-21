@@ -11,24 +11,26 @@ import { LangSwitch, Sheet } from "./ui";
 import { useT, type TKey } from "@/lib/i18n";
 
 type Item = { href: string; key: TKey; icon: LucideIcon };
-// Six things people come for, then the rest. Admin lives in a small link, not in the patient menu.
+// Getting to a doctor, then money, then the family's own records. Admin lives in a small link, not in the patient menu.
 const GROUPS: { key: TKey | null; items: Item[] }[] = [
   { key: null, items: [
     { href: "/home", key: "nav.home", icon: Home },
     { href: "/assistant", key: "nav.assistant", icon: Bot },
     { href: "/discover", key: "nav.discover", icon: MapPin },
-    { href: "/estimate", key: "nav.estimate", icon: Calculator },
-    { href: "/journey", key: "nav.journey", icon: Route },
-    { href: "/plans", key: "nav.plans", icon: ClipboardList },
   ] },
-  { key: "nav.tools", items: [
-    { href: "/schemes", key: "nav.schemes", icon: ShieldCheck },
+  { key: "nav.gCosts", items: [
+    { href: "/estimate", key: "nav.estimate", icon: Calculator },
     { href: "/quote", key: "nav.quote", icon: FileSearch },
-    { href: "/factcheck", key: "nav.factcheck", icon: MessageSquareWarning },
     { href: "/compare", key: "nav.compare", icon: Scale },
+    { href: "/journey", key: "nav.journey", icon: Route },
+    { href: "/schemes", key: "nav.schemes", icon: ShieldCheck },
+  ] },
+  { key: "nav.gHealth", items: [
+    { href: "/plans", key: "nav.plans", icon: ClipboardList },
     { href: "/medicines", key: "nav.medicines", icon: Pill },
     { href: "/reports", key: "nav.reports", icon: FileText },
     { href: "/profile", key: "nav.profile", icon: UserRound },
+    { href: "/factcheck", key: "nav.factcheck", icon: MessageSquareWarning },
   ] },
 ];
 const BOTTOM: Item[] = [

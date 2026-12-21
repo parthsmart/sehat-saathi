@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .money import inr
+from .suitability import scheme_reason
 
 DEFAULT_WEIGHTS = {"cost": 0.4, "distance": 0.25, "quality": 0.25, "accreditation": 0.1}
 
@@ -71,9 +72,8 @@ def _explain(c: dict, sp: dict, cheapest: float) -> tuple[list[str], list[str]]:
         out.append((f"About {more} more than the cheapest option.", f"सबसे सस्ते विकल्प से लगभग {more} ज़्यादा।"))
     out.append((f"{c['distance_km']:.1f} km away" + (f" · rated {c['rating']}/5." if rated else "."),
                 f"{c['distance_km']:.1f} किमी दूर" + (f" · रेटिंग {c['rating']}/5।" if rated else "।")))
-    if c.get("accepts_pmjay"):
-        out.append(("Accepts Ayushman Bharat PM-JAY (eligible patients may be covered).",
-                    "आयुष्मान भारत PM-JAY स्वीकार करता है (पात्र मरीज़ों को कवर मिल सकता है)।"))
+    if scheme := scheme_reason(c):
+        out.append(scheme)
     if c.get("emergency_24x7"):
-        out.append(("24×7 emergency available.", "24×7 इमरजेंसी उपलब्ध।"))
+        out.append(("Probably has 24×7 emergency care. Call to confirm.", "शायद 24×7 इमरजेंसी है। फोन करके पक्का कर लें।"))
     return [en for en, _ in out], [hi for _, hi in out]

@@ -22,6 +22,7 @@ from .geo import haversine_km
 from .insights import journey_savings
 from .money import inr
 from .ranking import quality_signal
+from .suitability import TYPICAL_WAIT, can_suggest, evidence, pmjay_status, scheme_reason
 
 # ₹ per km. Bus is per person, car/taxi per vehicle (fuel + driver/fare), synthetic but typical for 2026 UP/MP.
 TRANSPORT = {
@@ -78,6 +79,8 @@ def optimize(db: Session, procedure_code: str, lat: float | None = None, lng: fl
         if h.category not in categories:
             continue
         if proc.category not in ("consultation", "diagnostic") and proc.specialty not in h.specialties:
+            continue
+        if not can_suggest(h, proc):  # a health centre or clinic is not a place for an operation
             continue
         d = haversine_km(lat, lng, h.lat, h.lng)
         if d > max_distance_km:
@@ -177,11 +180,14 @@ def _journey(db, model, proc, test_procs, h: Hospital, hp: HospitalPrice, d: flo
     conf = cost_model._confidence(ml, model.support.get(proc.code, 0))
     age_days = max(0, (now - hp.updated_at).days)
     freshness = max(0.0, 1 - age_days / FRESH_DAYS)
+    # We have no waiting list for a real hospital, so it gets the usual wait for its type.
+    wait = TYPICAL_WAIT[h.category] if h.source == "osm" and h.facility_type == "hospital" else h.wait_days
 
     return {
         "id": h.id, "name": h.name, "city": h.city.name, "category": h.category, "facility_type": h.facility_type,
         "lat": h.lat, "lng": h.lng, "address": h.address, "phone": h.phone, "rating": h.rating, "nabh": h.nabh,
-        "emergency_24x7": h.emergency_24x7, "accepts_pmjay": h.accepts_pmjay, "wait_days": h.wait_days,
+        "emergency_24x7": h.emergency_24x7, "accepts_pmjay": h.accepts_pmjay, "wait_days": wait,
+        **pmjay_status(h), "osm_id": h.osm_id, "evidence": evidence(h, proc),
         "beds": h.beds, "source": h.source, "city_tier": h.city.tier, "distance_km": round(d, 1),
         "items": items,
         "procedure_price": _r(procedure),
@@ -193,7 +199,7 @@ def _journey(db, model, proc, test_procs, h: Hospital, hp: HospitalPrice, d: flo
         "nights_away": nights,
         "data": {"confidence": conf["level"], "confidence_score": conf["score"], "observations": conf["training_samples"],
                  "last_updated_days": age_days, "freshness": round(freshness, 2),
-                 "source": "Synthetic hospital price list + ML model"},
+                 "source": "Our estimate for this type of hospital, not a price the hospital published"},
     }
 
 
@@ -205,7 +211,7 @@ def _score(cands: list[dict], w: dict[str, float]) -> None:
     for i, c in enumerate(cands):
         fac = 0.5 * (quality_signal(c) / 5) + 0.25 * c["nabh"] + 0.25 * c["emergency_24x7"]
         avail = 1 - min(c["wait_days"], 60) / 60
-        rel = 0.5 * c["data"]["confidence_score"] + 0.5 * c["data"]["freshness"]
+        rel = c["data"]["confidence_score"]  # how sure the model is; hospital prices are estimates, so age says nothing
         raw = {"affordability": afford[i], "distance": dist[i], "facilities": fac, "availability": avail,
                "reliability": rel}
         c["score_parts"] = {k: round(raw[k] * wn.get(k, 0) * 100, 1) for k in raw}
@@ -250,11 +256,13 @@ def _reasons(rec: dict, cands: list[dict], budget: int | None) -> list[str]:
         rem = budget - rec["total"]
         out.append(f"{inr(rem)} left in your budget." if rem >= 0 else f"{inr(-rem)} over your budget.")
     out.append("No overnight stay needed." if not rec["nights_away"] else f"Attendant needs about {rec['nights_away']} nights nearby.")
-    out.append(f"Typical wait about {rec['wait_days']} days (estimate)"
+    out.append(f"Planned treatment at this type of hospital often starts in about {rec['wait_days']} days (assumption)"
                + (f" · rated {rec['rating']}/5" if rec.get("rating") is not None else "")
                + (" · NABH accredited." if rec["nabh"] else "."))
-    if rec["accepts_pmjay"]:
-        out.append("Lists Ayushman Bharat PM-JAY; check your eligibility on the official portal.")
+    if scheme := scheme_reason(rec):
+        out.append(scheme[0])
+    if rec["evidence"]["treatment"]["status"] == "unconfirmed":
+        out.append("Its map listing doesn't say whether it does this treatment. Call before you travel.")
     return out
 
 

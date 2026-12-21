@@ -39,11 +39,13 @@ class PlanIn(BaseModel):
 
 def plan_dict(p: Plan) -> dict:
     est = sum(i.estimated_cost for i in p.items)
-    spent = sum(i.actual_cost or 0 for i in p.items)
+    spent = sum(i.actual_cost or 0 for i in p.items if i.done)
+    # What the whole plan should come to: paid amounts where known, estimates for the rest.
+    expected = sum(i.actual_cost if i.done and i.actual_cost is not None else i.estimated_cost for i in p.items)
     return {
         "id": p.id, "title": p.title, "notes": p.notes, "budget": p.budget, "created_at": p.created_at,
-        "totals": {"estimated": est, "spent": spent, "remaining_budget": p.budget - spent if p.budget else None,
-                   "over_budget": bool(p.budget) and est > p.budget},
+        "totals": {"estimated": est, "spent": spent, "expected": expected, "remaining_budget": p.budget - expected if p.budget else None,
+                   "over_budget": bool(p.budget) and expected > p.budget},
         "items": [{"id": i.id, "kind": i.kind, "title": i.title, "scheduled_on": i.scheduled_on,
                    "hospital_id": i.hospital_id, "estimated_cost": i.estimated_cost, "actual_cost": i.actual_cost,
                    "done": i.done} for i in p.items],

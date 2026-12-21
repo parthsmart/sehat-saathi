@@ -12,6 +12,9 @@ type Card = {
   data_sources?: { name: string; name_hi?: string; kind: "real" | "synthetic"; source: string; source_hi?: string; url?: string }[];
   counts?: Record<string, number>;
   performance?: Partial<{ median_error: string; baseline_median_error: string; mean_absolute_error_inr: number; range_coverage: string; test_hospitals: number; training_rows: number; split: string; split_hi: string }>;
+  outside_check?: Partial<Record<"government" | "private", { pairs: number; median_ratio: number }>> & {
+    cghs?: Partial<Record<"government" | "private", { pairs: number; median_ratio: number }>> } | null;
+  routing?: { sets: { label: string; label_hi: string; sentences: number; right_first: string; in_top_3: string; keyword_baseline: string }[]; note: string; note_hi: string };
   performance_note?: string | null; performance_note_hi?: string;
   intended_use?: string[]; not_for?: string[]; limitations?: string[]; safety?: string | null; label?: string | null;
   intended_use_hi?: string[]; not_for_hi?: string[]; limitations_hi?: string[]; safety_hi?: string; label_hi?: string;
@@ -38,6 +41,13 @@ export default function AboutEstimates() {
     [L("Average miss in rupees", "रुपयों में औसत अंतर"), p.mean_absolute_error_inr != null ? inr(p.mean_absolute_error_inr) : undefined],
   ];
 
+  const oc = c?.outside_check;
+  const official = ([
+    ["PM-JAY", "government", oc?.government], ["PM-JAY", "private", oc?.private],
+    ["CGHS", "government", oc?.cghs?.government], ["CGHS", "private", oc?.cghs?.private],
+  ] as const).filter(([, , r]) => r);
+  const TH = "py-2.5 pr-3 text-left align-bottom text-[13.5px] font-medium text-sub", TD = "py-3 pr-3 align-top";
+
   return (
     <article className="mx-auto max-w-[760px] space-y-10">
       <header>
@@ -52,7 +62,7 @@ export default function AboutEstimates() {
       {c && <>
         {stats.some(([, v]) => v) && (
           <section aria-labelledby="perf-h">
-            <h2 id="perf-h" className="text-[20px] font-semibold">{L("How close it gets", "कितना सटीक है")}</h2>
+            <h2 id="perf-h" className="text-[20px] font-semibold">{L("Tested on simulated bills", "सिम्युलेटेड बिलों पर जाँच")}</h2>
             <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
               {stats.filter(([, v]) => v).map(([k, v]) => (
                 <div key={k} className="flex flex-col-reverse justify-end bg-surface p-5">
@@ -62,6 +72,37 @@ export default function AboutEstimates() {
               ))}
             </dl>
             {c.performance_note && <p className="mt-3 text-[14px] leading-relaxed text-sub">{L(c.performance_note, c.performance_note_hi)}</p>}
+          </section>
+        )}
+
+        {official.length > 0 && (
+          <section aria-labelledby="off-h">
+            <h2 id="off-h" className="text-[20px] font-semibold">{L("Compared with official government rates", "सरकारी दरों से तुलना")}</h2>
+            <p className="mt-2 text-[15.5px] leading-relaxed text-body">{L("The government rates are real. 1× means our typical estimate equals the official rate. We expect government hospitals to come out lower and private ones higher.", "सरकारी दरें असली हैं। 1× का मतलब है कि हमारा सामान्य अनुमान सरकारी दर के बराबर है। सरकारी अस्पताल कम और निजी अस्पताल ज़्यादा आने चाहिए।")}</p>
+            <table className="mt-3 w-full border-y border-line text-[14.5px]">
+              <thead><tr className="border-b border-line"><th className={TH}>{L("Official rate", "सरकारी दर")}</th><th className={TH}>{L("Our estimate for", "हमारा अनुमान")}</th><th className={TH}>{L("Comparisons", "तुलनाएं")}</th><th className={`${TH} pr-0 text-right`}>{L("Our typical estimate", "हमारा सामान्य अनुमान")}</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {official.map(([name, cat, r]) => (
+                  <tr key={name + cat}><td className={`${TD} font-medium text-ink`}>{name}</td><td className={TD}>{cat === "government" ? L("Government hospital", "सरकारी अस्पताल") : L("Private hospital", "निजी अस्पताल")}</td><td className={`${TD} num`}>{r!.pairs}</td><td className={`${TD} num pr-0 text-right font-semibold text-ink`}>{r!.median_ratio}×</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[14px] leading-relaxed text-sub">{L("This shows the estimates are in a sensible order. We have not compared them with real private hospital bills.", "इससे पता चलता है कि अनुमान सही क्रम में हैं। हमने इनकी तुलना असली निजी अस्पताल के बिलों से नहीं की है।")}</p>
+          </section>
+        )}
+
+        {c.routing && c.routing.sets.length > 0 && (
+          <section aria-labelledby="rt-h">
+            <h2 id="rt-h" className="text-[20px] font-semibold">{L("Choosing the right specialist", "सही विशेषज्ञ चुनना")}</h2>
+            <table className="mt-3 w-full border-y border-line text-[14.5px]">
+              <thead><tr className="border-b border-line"><th className={TH}>{L("Test", "जाँच")}</th><th className={TH}>{L("Right first time", "पहली बार में सही")}</th><th className={TH}>{L("In top 3", "पहले 3 में")}</th><th className={`${TH} pr-0`}>{L("Word matching only", "सिर्फ़ शब्द मिलाकर")}</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {c.routing.sets.map((r) => (
+                  <tr key={r.label}><td className={TD}><span className="text-ink">{L(r.label, r.label_hi)}</span><span className="num block text-[13px] text-sub">{r.sentences} {L("sentences", "वाक्य")}</span></td><td className={`${TD} num font-semibold text-ink`}>{r.right_first}</td><td className={`${TD} num`}>{r.in_top_3}</td><td className={`${TD} num pr-0`}>{r.keyword_baseline}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[14px] leading-relaxed text-sub">{L(c.routing.note, c.routing.note_hi)}</p>
           </section>
         )}
 

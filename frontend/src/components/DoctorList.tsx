@@ -8,7 +8,7 @@ import { EmptyState, Skeleton } from "@/components/ui";
 export type DoctorHit = {
   id: number; name: string; specialty: string; experience_years: number; consultation_fee: number;
   languages: string[]; available_days: string[]; distance_km: number | null;
-  hospital: { id: number; name: string; city: string; category: string; phone: string; accepts_pmjay: boolean };
+  hospital: { id: number; name: string; city: string; category: string; phone: string; accepts_pmjay: boolean; pmjay_empanelled?: boolean | null };
 };
 
 export const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -40,7 +40,7 @@ export function DoctorList({ items, onHospital, highlightDay }: {
             <Building2 size={14} aria-hidden className="text-muted" />
             <span className="font-medium">{d.hospital.name}</span>
             <span className="chip-gray text-[12px]">{t(`c.cat.${d.hospital.category}` as TKey)}</span>
-            {d.hospital.accepts_pmjay && <span className="chip text-[12px]">PM-JAY</span>}
+            {d.hospital.pmjay_empanelled && <span className="chip text-[12px]">PM-JAY</span>}
             {d.distance_km != null && <span className="num text-sub">· {d.distance_km} {t("c.km")}</span>}
           </p>
 

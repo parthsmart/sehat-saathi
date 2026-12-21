@@ -19,6 +19,7 @@ import httpx
 from ..config import settings
 from ..data.seed import JUNK_RE, MEDICAL_RE, _category, _ftype
 from .geo import haversine_km
+from .suitability import is_primary_care
 
 log = logging.getLogger(__name__)
 
@@ -115,7 +116,7 @@ def nearby(lat: float, lng: float, radius_km: float = 10, emergency: bool = Fals
         beds = int(r["beds"]) if r.get("beds", "").isdigit() else 0
         tag = r.get("emergency", "").lower()
         is_em = tag == "yes" or (tag != "no" and ftype == "hospital" and (cat == "government" or beds >= 100))
-        if emergency and not is_em:
+        if emergency and (not is_em or is_primary_care(r["name"])):
             continue
         addr = ", ".join(x for x in [" ".join(p for p in (r.get("addr:housenumber"), r.get("addr:street")) if p),
                                      r.get("addr:suburb"), r.get("addr:city")] if x)

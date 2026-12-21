@@ -1,4 +1,5 @@
 "use client";
+import { HospitalChecks } from "@/components/HospitalChecks";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -329,11 +330,11 @@ export default function Discover() {
                           <span className="font-semibold text-ink">{r.name}</span>
                           {r.distance_km != null && <span className="num shrink-0 text-[13px] text-sub">{r.distance_km} {t("c.km")}</span>}
                         </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px]">
                           <span className="chip-gray">{t(`c.cat.${r.category}` as TKey)}</span>
                           <SourceChip f={r as Facility & Sourced} />
                           <Rating value={r.rating} />
-                          {r.emergency_24x7 && <span className="chip bg-bad-bg text-bad">24×7</span>}
+                          {r.emergency_24x7 && <span className="chip bg-bad-bg text-bad">{r.source === "osm" ? t("d.maybe247") : "24×7"}</span>}
                           {r.pmjay_empanelled ? (
                             <span className="chip" title={r.pmjay_source}>{lang === "hi" ? "PM-JAY सूची में (आधिकारिक," : "PM-JAY empanelled (official list,"} {r.pmjay_as_of})</span>
                           ) : r.facility_type === "hospital" && (
@@ -369,7 +370,7 @@ export default function Discover() {
                 {selected.id > 0 && <Link href={`/compare?city=${encodeURIComponent(selected.city)}`} className="btn-ghost">{t("d.compare")}</Link>}
                 {osmUrl(selected.osm_id) && <a href={osmUrl(selected.osm_id)!} target="_blank" rel="noopener noreferrer" className="btn-ghost">{t("src.map")}<ExternalLink size={15} aria-hidden /></a>}
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[13px]">
                 <SourceChip f={selected} />
                   {selected.pmjay_empanelled && (
                     <a className="chip underline" target="_blank" rel="noreferrer" href={selected.pmjay_source}>
@@ -380,9 +381,10 @@ export default function Discover() {
                 {!!selected.beds && <span className="chip-gray">{t("src.beds", { n: selected.beds })}</span>}
               </div>
               {selected.id < 0 ? <p className="notice mt-4">{t("d.liveNote")}</p> : <>
+              <div className="mt-4 max-w-[560px]"><HospitalChecks key={selected.id} e={selected.evidence} /></div>
               <dl className="mt-4 space-y-2 text-[14px]">
-                <div><dt className="inline font-semibold text-ink">{t("d.specialties")}: </dt><dd className="inline text-body">{selected.specialties.map((s) => term(lang, s)).join(", ")}</dd></div>
-                <div><dt className="inline font-semibold text-ink">{t("d.services")}: </dt><dd className="inline text-body">{selected.services.map((s) => term(lang, s)).join(", ")}</dd></div>
+                <div><dt className="inline font-semibold text-ink">{t(selected.source === "osm" ? "d.likelyDepts" : "d.specialties")}: </dt><dd className="inline text-body">{selected.specialties.map((s) => term(lang, s)).join(", ")}{selected.source === "osm" && <span className="mt-1 block text-sub">{t("d.likelyNote")}</span>}</dd></div>
+                {selected.services.length > 0 && <div><dt className="inline font-semibold text-ink">{t("d.services")}: </dt><dd className="inline text-body">{selected.services.map((s) => term(lang, s)).join(", ")}</dd></div>}
               </dl>
               <div className="mt-5 grid gap-6 md:grid-cols-2">
                 <div>
@@ -391,8 +393,8 @@ export default function Discover() {
                   <ul className="mt-2 divide-y divide-line text-[14px]">
                     {selected.doctors.map((d) => (
                       <li key={d.id} className="flex items-start justify-between gap-3 py-2.5">
-                        <span><span className="block font-medium text-ink">{doctorName(lang, d.name)}</span><span className="block text-[12.5px] text-sub">{term(lang, d.specialty)} · {t("d.yrs", { n: d.experience_years })}</span></span>
-                        <span className="text-right"><span className="num block font-semibold text-ink">{inr(d.consultation_fee)}</span><span className="block text-[11.5px] text-muted">{t("d.fee")}</span></span>
+                        <span><span className="block font-medium text-ink">{doctorName(lang, d.name)}</span><span className="block text-[13px] text-sub">{term(lang, d.specialty)} · {t("d.yrs", { n: d.experience_years })}</span></span>
+                        <span className="text-right"><span className="num block font-semibold text-ink">{inr(d.consultation_fee)}</span><span className="block text-[12.5px] text-muted">{t("d.fee")}</span></span>
                       </li>
                     ))}
                   </ul>

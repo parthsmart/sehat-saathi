@@ -17,6 +17,7 @@ from ..ml import cost_model
 from ..models import City, Hospital, Procedure
 from .geo import haversine_km
 from .money import inr
+from .suitability import can_suggest, pmjay_status
 
 CHECKED = "2026-12-21"
 
@@ -172,9 +173,10 @@ def _pmjay_coverage(db: Session, code: str, city: City | None, lat, lng, hospita
     if lat is not None:
         rows = db.query(Hospital).options(selectinload(Hospital.city)).filter(Hospital.accepts_pmjay.is_(True)).all()
         rows = [h for h in rows if proc.category in ("consultation", "diagnostic") or proc.specialty in h.specialties]
+        rows = [h for h in rows if can_suggest(h, proc)]
         near = sorted(((haversine_km(lat, lng, h.lat, h.lng), h) for h in rows), key=lambda t: t[0])[:limit]
         hospitals = [{"id": h.id, "name": h.name, "city": h.city.name, "category": h.category,
-                      "distance_km": round(d, 1), "source": h.source} for d, h in near]
+                      "distance_km": round(d, 1), "source": h.source, **pmjay_status(h)} for d, h in near]
 
     if pk is None:
         return {
