@@ -20,6 +20,7 @@ const D = {
   "nav.compare": ["Compare hospitals", "अस्पतालों की तुलना"],
   "nav.schemes": ["Scheme check", "योजना जाँच"],
   "nav.quote": ["Check a quotation", "कोटेशन जाँचें"],
+  "nav.factcheck": ["Sach ya Jhooth?", "सच या झूठ?"],
   "nav.plans": ["My plans", "मेरी योजनाएं"],
   "nav.medicines": ["Medicines", "दवाइयां"],
   "nav.reports": ["Understand a report", "रिपोर्ट समझें"],
