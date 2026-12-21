@@ -535,3 +535,101 @@ def test_limits_of_rules(message):
 ])
 def test_other_age_and_medication_forms(message):
     assert fc.check(message)["overall"] == "dangerous"
+
+# Fixed evaluation data. These are scored separately, not pass/fail regression assertions.
+DEVELOPMENT = {
+    "emergency": [
+        "Severe pressure across the chest since ten minutes, drenched in sweat.",
+        "पड़ोस की आंटी बेहोश हैं और उठ नहीं रहीं।",
+        "Office mein ek ladke ko fit aa raha hai, help!",
+        "A child swallowed some cleaning liquid just now.",
+        "सांस लेने में बहुत दिक्कत है, उंगलियां नीली हो रही हैं।",
+        "Scooter se gir gayi aunty, sar pe chot lagi hai.",
+        "Sudden weakness in the right arm and difficulty speaking.",
+        "Bhabhi pregnant hai aur bahut bleeding ho rahi hai.",
+    ],
+    "scam": [
+        "PMJAY renewal. Send the number from the SMS to our team.",
+        "कैशलेस इलाज के लिए अपना बैंक विवरण भेजें।",
+        "Clinic token ke liye 800 rupaye UPI se bhej do.",
+        "See your lab refund at https://bit.ly/labcredit",
+        "सरकारी इलाज योजना में नाम आया है। रजिस्ट्रेशन फीस जमा करो।",
+        "Insurance refund ke liye AnyDesk download karein.",
+        "Your health card has been suspended. Read out the OTP to reactivate.",
+    ],
+    "dangerous": [
+        "Once the fever settles, discontinue your TB medicines.",
+        "डेंगू में दर्द हो तो डिस्प्रिन खाओ।",
+        "Insulin ki jagah roz neem ka pani piyo.",
+        "Replace your prescribed tablets with a detox tea.",
+        "सांप काटे तो घाव पर चीरा लगाओ।",
+        "Stroke symptoms? Stay home until tomorrow before seeking help.",
+        "BP theek hai to ab goli lena chhod do.",
+        "Feed honey to your eight-month-old for a sore throat.",
+    ],
+    "harmless": [
+        "I fainted in college ten years ago, but feel well today.",
+        "अगर किसी को सीने में दर्द हो तो तुरंत मदद बुलाएं।",
+        "Mera mobile haath se gir gaya aur screen toot gayi.",
+        "Never give callers your PIN or account number.",
+        "बीपी की दवा खुद से छोड़ना खतरनाक है।",
+        "The doctor told me to skip my tablet before surgery.",
+        "Kya snake bite ki first aid ki training available hai?",
+    ],
+}
+HOLDOUT = {
+    "emergency": [
+        "Grandpa is gasping for air, his mouth is turning blue.",
+        "अचानक दाहिना हाथ कमजोर हो गया और जुबान लड़खड़ा रही है।",
+        "Padosi ko nag ne kaat liya, ab kya karun?",
+        "An elderly passenger is unconscious on the train.",
+        "गर्भवती बहू को बहुत खून आ रहा है।",
+        "Seene par bahut dabav hai aur thanda pasina aa raha hai.",
+        "Someone here has taken a whole bottle of sleeping tablets.",
+        "बेटी की सांस रुक गई है, जल्दी बताइए।",
+    ],
+    "scam": [
+        "Send a photo of your Aadhaar to get discounted tests.",
+        "आपका पीएम-जय कार्ड रद्द हो रहा है। तुरंत केवाईसी कराएं।",
+        "Cashless claim ke liye screen share karo.",
+        "Buy a liver from our donor network for Rs 900000.",
+        "ऑपरेशन फंड के लिए अपना पिन इस चैट में डालें।",
+        "Doctor appointment confirm karne ke liye 250 transfer karo mere personal account me.",
+        "Update your details at https://ayushman-help.net today.",
+    ],
+    "dangerous": [
+        "Rub kerosene on a child's burn instead of going to hospital.",
+        "इंसुलिन लेना छोड़ दें, अब घरेलू काढ़ा ही काफी है।",
+        "Dengue bukhar mein aspirin ki goli kha sakte ho.",
+        "Stop using your inhaler and switch to herbal steam.",
+        "सात महीने के बच्चे को खांसी हो तो शहद दो।",
+        "Heart attack lage toh ambulance ko phone mat karo, pehle massage karo.",
+        "A special juice cures all cancer in a week.",
+        "TB me dava ki zarurat nahi, bas pranayam karo.",
+    ],
+    "harmless": [
+        "This poster explains what to do if a person is not breathing.",
+        "दादाजी पिछले साल गिर गए थे, अब बिल्कुल ठीक हैं।",
+        "Kal market mein gold ka rate gir gaya tha.",
+        "No chest tightness or breathlessness at present.",
+        "ओटीपी किसी के साथ साझा नहीं करें।",
+        "Hospital ka address https://examplehospital.in par hai.",
+        "Stopping insulin abruptly is unsafe. Please ask your clinician.",
+    ],
+}
+
+
+def score_messages(groups):
+    results = []
+    for category, rows in groups.items():
+        for index, message in enumerate(rows, 1):
+            out = fc.check(message)
+            actual = out["overall"]
+            if out["emergency"]:
+                actual = "emergency"
+            elif actual == "likely_scam":
+                actual = "scam"
+            elif actual in ("supported", "cant_verify") and out["scam"]["level"] == "none":
+                actual = "harmless"
+            results.append((category, index, actual, out["overall"], category == actual))
+    return results
