@@ -51,36 +51,44 @@ def _room_effect(proc_category: str, room: str) -> float:
     return 1 + share * uplift + (1 - share) * uplift * 0.3
 
 
-def _facility_group(h: Hospital) -> str:
+def _facility_group(osm_id: str | None, hospital_id: int) -> str:
     """A single OSM facility may be seeded in two overlapping 15 km city searches."""
-    return h.osm_id or f"local/{h.id}"
+    return osm_id or f"local/{hospital_id}"
 
 
 def generate_bills(db: Session, per_price: int | None = None, seed: int = 7) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    rows = []
+    # Plain columns, not ORM objects or one dict per bill: small hosts run out of memory otherwise.
+    names = [*CAT_FEATURES, *NUM_FEATURES, "total", "hospital_id"]
+    cols: dict[str, list] = {n: [] for n in names}
+    rooms, ages, same = list(ROOM_MULT), {a: a for a in AGE_BANDS}, {r: r for r in ROOM_MULT}
     if per_price is None:  # keep training time steady as more facilities are added
         per_price = max(2, min(8, TARGET_ROWS // max(1, db.query(HospitalPrice).count())))
-    q = (db.query(HospitalPrice, Hospital, Procedure, City)
+    procedures = {p.code: p for p in db.query(Procedure)}
+    q = (db.query(HospitalPrice.price, HospitalPrice.procedure_code, Hospital.id, Hospital.osm_id,
+                  Hospital.category, Hospital.nabh, City.tier)
+         .select_from(HospitalPrice)
          .join(Hospital, HospitalPrice.hospital_id == Hospital.id)
          .join(Procedure, HospitalPrice.procedure_code == Procedure.code)
          .join(City, Hospital.city_id == City.id))
-    for hp, h, p, c in q:
+    groups: dict[int, str] = {}
+    for price, code, hid, osm_id, category, nabh, tier in q.yield_per(5000):
+        p = procedures[code]
+        group = groups.setdefault(hid, _facility_group(osm_id, hid))
+        base_log = math.log(p.base_cost)
         inpatient = p.los_days > 0
         for _ in range(per_price):
-            room = rng.choice(list(ROOM_MULT), p=[0.5, 0.25, 0.18, 0.07]) if inpatient else "general"
-            age = rng.choice(AGE_BANDS, p=[0.12, 0.38, 0.3, 0.2])
+            room = same[rng.choice(rooms, p=[0.5, 0.25, 0.18, 0.07])] if inpatient else "general"
+            age = ages[rng.choice(AGE_BANDS, p=[0.12, 0.38, 0.3, 0.2])]
             comorbid = int(rng.random() < (0.45 if age == "60+" else 0.18))
             factor = _room_effect(p.category, room) * AGE_EFFECT[age] * (1.15 if comorbid and inpatient else 1.0)
             if inpatient:  # length-of-stay overrun risk -> right-skewed bills
                 factor *= 1 + max(0.0, rng.normal(0, 0.12)) + (0.35 if rng.random() < 0.06 else 0)
-            total = hp.price * factor * rng.lognormal(0, 0.1)
-            rows.append({
-                "procedure_code": p.code, "proc_category": p.category, "hospital_category": h.category,
-                "room": room, "age_band": age, "city_tier": c.tier, "nabh": int(h.nabh),
-                "comorbid": comorbid, "base_cost_log": math.log(p.base_cost), "total": total, "hospital_id": _facility_group(h),
-            })
-    return pd.DataFrame(rows)
+            total = price * factor * rng.lognormal(0, 0.1)
+            for n, v in zip(names, (p.code, p.category, category, room, age, tier, int(nabh), comorbid,
+                                    base_log, total, group)):
+                cols[n].append(v)
+    return pd.DataFrame(cols)
 
 
 @dataclass
